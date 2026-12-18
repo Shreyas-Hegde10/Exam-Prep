@@ -20,9 +20,21 @@
 # production
 /build
 
+# database
+/data/
+*.db
+*.db-shm
+*.db-wal
+
 # misc
 .DS_Store
+Thumbs.db
+Desktop.ini
 *.pem
+
+# editor
+.vscode/
+.idea/
 
 # debug
 npm-debug.log*
@@ -32,6 +44,7 @@ yarn-error.log*
 
 # env files (can opt-in for committing if needed)
 .env*
+!.env.example
 
 # vercel
 .vercel

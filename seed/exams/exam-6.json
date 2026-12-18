@@ -1,0 +1,62 @@
+{
+  "chapterNumber": 6,
+  "questions": [
+    {
+      "slug": "ch6-q1-amdahls-law-limits",
+      "orderIndex": 1,
+      "promptMarkdown": "**Amdahl's Law & Parallel Scaling Limits (5 marks)**\n\nSuppose a scientific workload originally spends $90\\%$ of its execution time in a perfectly parallelizable computation kernel and $10\\%$ in sequential setup and reduction ($P = 0.90$).\n- **(a)** Using Amdahl's Law, calculate the speedup obtained on a $64$-core processor ($N = 64$).\n- **(b)** What is the theoretical maximum speedup as $N \\to \\infty$ if $P = 0.90$ remains fixed?\n- **(c)** Suppose we instead want to achieve a **$40\\times$ speedup** on $N = 64$ processors. What fraction $P$ of the original program execution time must be parallelizable?",
+      "media": [],
+      "acceptedAnswer": "(a) Using Amdahl's Law with P = 0.90 and N = 64, Speedup(64) = 1 / (0.10 + 0.90/64) = 1 / 0.1140625 = 8.77x. (b) As N approaches infinity, maximum speedup is 1 / (1 - 0.90) = 10x. (c) Achieving 40x speedup on 64 cores requires 1 / ((1 - P) + P/64) = 40, solving to 1 - 63P/64 = 0.025, so P = 0.975 * 64 / 63 = 0.9905 (99.05% parallelizable).",
+      "workedSolutionMarkdown": "### Step-by-Step Derivation\n\n1. **Part (a) — Speedup at $N = 64, P = 0.90$:**\n   $$\\text{Speedup}(64) = \\frac{1}{(1 - 0.90) + \\frac{0.90}{64}} = \\frac{1}{0.10 + 0.0140625} = \\frac{1}{0.1140625} \\approx \\mathbf{8.77\\times}$$\n\n2. **Part (b) — Asymptotic Limit ($N \\to \\infty$):**\n   $$\\text{Speedup}_{\\max} = \\frac{1}{1 - 0.90} = \\frac{1}{0.10} = \\mathbf{10\\times}$$\n\n3. **Part (c) — Required $P$ for $40\\times$ Speedup at $N = 64$:**\n   $$\\frac{1}{(1 - P) + \\frac{P}{64}} = 40 \\implies 1 - P\\left(1 - \\frac{1}{64}\\right) = \\frac{1}{40} = 0.025$$\n   $$\\frac{63}{64} P = 0.975 \\implies P = \\frac{0.975 \\times 64}{63} \\approx \\mathbf{0.9905\\text{ (99.05\\%)}}$$\n   Less than $1\\%$ of the original execution time can stay sequential!"
+    },
+    {
+      "slug": "ch6-q2-vector-vs-scalar-daxpy",
+      "orderIndex": 2,
+      "promptMarkdown": "**Vector vs. Scalar RISC-V Execution (`Y = a * X + Y`) (5 marks)**\n\nCompare the scalar RISC-V DAXPY loop (`flw`, `fmul.w`, `flw`, `fadd.w`, `fsw`, `addi`, `addi`, `bltu`) against the RISC-V Vector (`RVV`) implementation (`flw`, `flw.v`, `fmul.w.vs`, `flw.v`, `fadd.w.v`, `fsw.v`) across a $32$-element array ($128$ bytes).\n- **(a)** Compare the total number of dynamic instructions executed by the scalar code versus the vector code for $32$ elements.\n- **(b)** Explain three microarchitectural or compiler advantages of vector execution over scalar loops.",
+      "media": [],
+      "acceptedAnswer": "For 32 elements, the scalar loop executes 2 setup instructions plus 32 iterations of 8 instructions = 258 dynamic instructions, whereas the vector RISC-V implementation executes just 6 instructions total. Three major advantages of vector architectures are: (1) drastically lower instruction-fetch and decode bandwidth, (2) elimination of loop-branch control hazards, and (3) explicit independence across vector elements allowing regular stride-1 burst memory transfers across interleaved DRAM banks.",
+      "workedSolutionMarkdown": "### Step-by-Step Solution\n\n1. **Part (a) — Dynamic Instruction Count Comparison ($32$ elements):**\n   - **Scalar RISC-V:** 2 initial setup instructions (`flw f0`, `addi x5`) + $32 \\times 8 = 256$ loop instructions $= \\mathbf{258\\text{ dynamic instructions}}$.\n   - **Vector RISC-V (`RVV`):** **6 instructions total** (`flw` + `flw.v` + `fmul.w.vs` + `flw.v` + `fadd.w.v` + `fsw.v`).\n\n2. **Part (b) — Vector Advantages:**\n   1. **Instruction-Fetch Bandwidth:** Cuts instruction fetches by $>40\\times$ here.\n   2. **No Control Hazards:** Eliminates loop branches (`bltu`) and index pointer arithmetic (`addi`) inside the loop.\n   3. **Data-Independence Guarantee & Burst Memory:** Hardware and compilers know elements have no loop-carried dependencies, enabling high-throughput interleaved DRAM bursts."
+    },
+    {
+      "slug": "ch6-q3-multithreading-and-gpu-simd",
+      "orderIndex": 3,
+      "promptMarkdown": "**Hardware Multithreading & GPU Streaming Multiprocessor Architecture (6 marks)**\n\nRefer to `/media/ch6/slide-12-multithreading.png` and `/media/ch6/slide-19-nvidia-tesla.png`:\n- **(a)** Compare how **Coarse-Grained Multithreading**, **Fine-Grained Multithreading**, and **Simultaneous Multithreading (SMT)** schedule Threads A–D on a 4-issue superscalar core, explaining why SMT achieves the highest slot utilization.\n- **(b)** In the NVIDIA Tesla Streaming Multiprocessor (16 SIMD lanes, 32-element warps, $32\\text{K}\\times 32$-bit registers, $64$ registers/thread), how many cycles does one SIMD warp instruction take to execute on the 16 physical lanes, how many concurrent thread contexts can fit in the register file, and why does the GPU prioritize high thread counts over large caches?",
+      "media": [
+        {
+          "src": "/media/ch6/slide-12-multithreading.png",
+          "alt": "Issue-slot comparison of Coarse MT, Fine MT, and SMT",
+          "caption": "Multithreading execution slot patterns (Chapter 6 Slide 12)"
+        },
+        {
+          "src": "/media/ch6/slide-19-nvidia-tesla.png",
+          "alt": "NVIDIA Tesla SIMD multiprocessor block diagram",
+          "caption": "NVIDIA Tesla SIMD processor (Chapter 6 Slide 19)"
+        }
+      ],
+      "acceptedAnswer": "Coarse MT switches threads only on long stalls like L3 misses (leaving short stalls and unused issue width empty); Fine MT switches threads every cycle (hiding vertical stalls but leaving horizontal issue slots unused when a single thread lacks ILP); SMT dynamically issues instructions from multiple threads into the same clock cycle on a superscalar core, filling both vertical stall cycles and horizontal unused issue slots. On NVIDIA Tesla, a 32-element warp executes across the 16 physical SIMD lanes over 2 clock cycles; the 32K register file supports 32,768 / 64 = 512 thread contexts (16 warps), allowing zero-overhead thread switching to hide DRAM latency instead of spending die area on huge multi-level caches.",
+      "workedSolutionMarkdown": "### Step-by-Step Solution\n\n1. **Part (a) — Coarse MT vs. Fine MT vs. SMT:**\n   - **Coarse MT:** Runs one thread until a major stall (e.g., last-level cache miss), paying switch flush overhead and wasting short bubbles + horizontal slots.\n   - **Fine MT:** Rotates across ready threads every cycle, hiding short and long stalls, though any cycle executes ops from only one thread.\n   - **SMT:** Combines hardware multithreading with a dynamically scheduled multiple-issue core so instructions from *different* threads occupy horizontal slots in the **same clock cycle**, maximizing slot utilization.\n\n2. **Part (b) — NVIDIA Tesla SM Numbers & Philosophy:**\n   - **Cycles per Warp Instruction:** $\\frac{32\\text{ elements}}{16\\text{ SIMD lanes}} = \\mathbf{2\\text{ clock cycles}}$.\n   - **Concurrent Thread Contexts:** $\\frac{32{,}768\\text{ registers}}{64\\text{ registers/thread}} = \\mathbf{512\\text{ threads}}$ ($16$ warps of $32$).\n   - **Latency Hiding:** Instead of huge caches to shorten latency for a single thread, the SM instantly swaps in another ready warp when the current warp stalls on Global Memory."
+    },
+    {
+      "slug": "ch6-q4-roofline-and-dgemm-scaling",
+      "orderIndex": 4,
+      "promptMarkdown": "**Arithmetic Intensity, Roofline Performance & DGEMM Thread Scaling (5 marks)**\n\n- **(a)** A compute processor has a peak floating-point throughput of $320\\text{ GFLOP/s}$ and a sustained main memory bandwidth (measured by STREAM) of $40\\text{ GB/s}$. Suppose a kernel performs $12$ floating-point operations for every $4$ bytes transferred from main memory. Calculate its **arithmetic intensity** ($\\text{FLOP/byte}$), determine whether it is **memory-bound** or **compute-bound**, and find its maximum attainable $\\text{GFLOP/s}$.\n- **(b)** Referring to the multithreaded DGEMM GFLOPS chart (`/media/ch6/slide-32-dgemm-scaling.png`), explain why scaling from $1$ to $48$ threads causes performance to **drop** for a $64 \\times 64$ matrix ($27 \\to 15\\text{ GFLOP/s}$) while dramatically accelerating a $4096 \\times 4096$ matrix ($17 \\to 297\\text{ GFLOP/s}$).",
+      "media": [
+        {
+          "src": "/media/ch6/slide-32-dgemm-scaling.png",
+          "alt": "GFLOPS/sec bar chart of multithreaded DGEMM across matrix sizes and 1-48 threads",
+          "caption": "Multithreaded AVX-512 DGEMM scaling (Chapter 6 Slide 32)"
+        }
+      ],
+      "acceptedAnswer": "(a) Arithmetic intensity = 12 FLOPs / 4 bytes = 3.0 FLOP/byte. Memory bandwidth ceiling at this intensity is 3.0 * 40 GB/s = 120 GFLOP/s, which is below the 320 GFLOP/s compute peak, so the kernel is memory-bound with an attainable limit of 120 GFLOP/s. (b) On a tiny 64x64 matrix, total arithmetic work is so small that thread creation, OpenMP synchronization barriers, and cache-coherence overhead outweigh parallel gains at 48 threads; on a 4096x4096 matrix, computational work is huge (~137 billion FLOPs) and cache blocking keeps threads working independently on large blocks, easily amortizing threading overhead.",
+      "workedSolutionMarkdown": "### Step-by-Step Derivation\n\n1. **Part (a) — Arithmetic Intensity & Roofline Bound:**\n   - **Arithmetic Intensity:** $\\text{AI} = \\frac{12\\text{ FLOPs}}{4\\text{ bytes}} = \\mathbf{3.0\\text{ FLOP/byte}}$.\n   - **Memory Roof at $\\text{AI}=3.0$:** $3.0 \\times 40\\text{ GB/s} = 120\\text{ GFLOP/s}$.\n   - **Compute Roof:** $320\\text{ GFLOP/s}$.\n   - Since $120 < 320$ (ridge point $= 320/40 = 8\\text{ FLOP/B}$), the kernel is **memory-bound**, capped at **$\\mathbf{120\\text{ GFLOP/s}}$**.\n\n2. **Part (b) — Problem Size vs. Thread Scaling:**\n   - **`64 x 64`:** Only $2 \\times 64^3 \\approx 5.2 \\times 10^5$ FLOPs total; spawning and synchronizing 48 OpenMP threads plus false sharing/coherence traffic exceeds actual computation time ($27 \\to 15\\text{ GFLOP/s}$).\n   - **`4096 x 4096`:** $2 \\times 4096^3 \\approx 1.37 \\times 10^{11}$ FLOPs; massive compute-to-synchronization ratio lets all 48 threads run cache-blocked AVX-512 tiles in parallel ($17 \\to 297\\text{ GFLOP/s}$, $>17\\times$ speedup)."
+    },
+    {
+      "slug": "ch6-q5-clusters-vs-smp-and-cloud",
+      "orderIndex": 5,
+      "promptMarkdown": "**Loosely Coupled Clusters vs. Shared-Memory Multiprocessors & Cloud WSCs (4 marks)**\n\n- **(a)** Compare a **Shared-Memory Multiprocessor (SMP)** with a **Loosely Coupled Cluster** across three dimensions: memory address space, communication/interconnect bandwidth, and scalability/availability.\n- **(b)** Explain the relationship among **IaaS, PaaS, and SaaS**, and state the two primary optimization metrics governing **Warehouse-Scale Computers (WSCs)**.",
+      "media": [],
+      "acceptedAnswer": "An SMP shares one physical address space over a high-bandwidth processor-memory interconnect, simplifying programming via shared variables but limiting core-count scalability; a loosely coupled cluster connects independent computers (each with private memory and OS) via I/O networks like Ethernet using explicit message passing, trading lower interconnect bandwidth and higher admin cost for high availability and easy large-scale expansion. In cloud computing, SaaS applications run atop PaaS platforms, which run atop IaaS infrastructure; both mobile devices and WSCs primarily optimize performance per dollar and performance per Joule.",
+      "workedSolutionMarkdown": "### Step-by-Step Solution\n\n1. **Part (a) — SMP vs. Loosely Coupled Clusters:**\n   - **Address Space:** SMP = single shared physical space; Cluster = private physical memory & OS per node.\n   - **Communication & Bandwidth:** SMP = implicit loads/stores at very high on-chip/bus bandwidth; Cluster = explicit message passing over lower-bandwidth I/O switches (Ethernet/InfiniBand).\n   - **Scalability & Availability:** SMP hits cache-coherence scaling limits; Clusters scale easily to thousands of nodes and isolate failures for high availability.\n\n2. **Part (b) — Cloud Stack & WSC Metrics:**\n   - **Stack:** **SaaS** (user-facing cloud software) runs on **PaaS** (developer/runtime platform), which runs on **IaaS** (virtualized servers/storage/network).\n   - **WSC Drivers:** **Performance per Dollar** (hardware TCO) and **Performance per Joule** (power & cooling costs)."
+    }
+  ]
+}
