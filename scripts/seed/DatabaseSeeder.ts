@@ -131,9 +131,10 @@ export class DatabaseSeeder {
 
   /**
    * Executes seed validation, generates 3072-dim `number[]` embeddings with
-   * bounded concurrency (unless skipped), upserts all seed records inside a
-   * single PostgreSQL transaction while preserving learner progress, and closes
-   * the database pool.
+   * bounded concurrency (unless skipped), upserts the shared curriculum
+   * (`chapters`, `microconcepts`, `examQuestions`) inside a single PostgreSQL
+   * transaction without touching per-user progress tables, and closes the
+   * database pool.
    */
   public async run(skipEmbeddings = false): Promise<SeedSummary> {
     const { chapters: chaptersData, exams: examsData } =
@@ -145,8 +146,7 @@ export class DatabaseSeeder {
       skipEmbeddings
     );
 
-    const { chapters, microconcepts, flashcardProgress, examQuestions } =
-      schema;
+    const { chapters, microconcepts, examQuestions } = schema;
 
     let microconceptCount = 0;
     let examQuestionCount = 0;
@@ -161,7 +161,6 @@ export class DatabaseSeeder {
             .values({
               chapterNumber: chapterData.chapterNumber,
               title: chapterData.title,
-              isUnlocked: chapterData.chapterNumber === 1,
             })
             .onConflictDoUpdate({
               target: chapters.chapterNumber,
@@ -194,7 +193,7 @@ export class DatabaseSeeder {
                 ...(embedding !== null ? { acceptedEmbedding: embedding } : {}),
               };
 
-              const [mcRow] = await tx
+              await tx
                 .insert(microconcepts)
                 .values({
                   slug: mc.slug,
@@ -204,16 +203,6 @@ export class DatabaseSeeder {
                 .onConflictDoUpdate({
                   target: microconcepts.slug,
                   set: sharedFields,
-                })
-                .returning({ id: microconcepts.id });
-
-              await tx
-                .insert(flashcardProgress)
-                .values({
-                  microconceptId: mcRow.id,
-                })
-                .onConflictDoNothing({
-                  target: flashcardProgress.microconceptId,
                 });
 
               orderIndex += 1;

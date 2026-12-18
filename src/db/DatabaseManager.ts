@@ -1,3 +1,4 @@
+import { sql } from "drizzle-orm";
 import postgres, { type Sql } from "postgres";
 import { drizzle, type PostgresJsDatabase } from "drizzle-orm/postgres-js";
 import * as schema from "./schema";
@@ -16,6 +17,8 @@ const DEFAULT_MAX_CONNECTIONS = 5;
 const DEFAULT_IDLE_TIMEOUT_SEC = 20;
 const CONNECT_TIMEOUT_SEC = 15;
 const END_TIMEOUT_SEC = 5;
+const UUID_REGEX =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 const globalForDb = globalThis as typeof globalThis & {
   __studyDatabaseManager?: DatabaseManager;
@@ -104,12 +107,18 @@ export class DatabaseManager {
 
   /**
    * Returns the process-wide `globalThis`-cached `DatabaseManager` singleton
-   * (preventing connection leaks across Next.js HMR dev reloads).
+   * (preventing connection leaks across Next.js HMR dev reloads). Replaces any
+   * stale instance from an older class definition after hot reloads.
    */
   public static getInstance(): DatabaseManager {
     const existing = globalForDb.__studyDatabaseManager;
-    if (existing) {
+    if (existing instanceof DatabaseManager) {
       return existing;
+    }
+
+    const stale = existing as { close?: () => Promise<void> } | undefined;
+    if (stale && typeof stale.close === "function") {
+      void stale.close();
     }
 
     const created = new DatabaseManager();
@@ -142,6 +151,29 @@ export class DatabaseManager {
     fn: (tx: DbTransaction) => Promise<T>
   ): Promise<T> {
     return this.db.transaction(fn);
+  }
+
+  /**
+   * Executes an asynchronous PostgreSQL transaction scoped to an authenticated
+   * Supabase user by switching to the `authenticated` role and binding
+   * `request.jwt.claim.sub` / `request.jwt.claim.role` transaction-locally so
+   * Row-Level Security (RLS) policies enforce per-user isolation.
+   */
+  public async runAsUser<T>(
+    userId: string,
+    fn: (tx: DbTransaction) => Promise<T>
+  ): Promise<T> {
+    if (!UUID_REGEX.test(userId)) {
+      throw new Error("Invalid userId UUID format.");
+    }
+
+    return this.db.transaction(async (tx) => {
+      await tx.execute(sql`SET LOCAL ROLE authenticated`);
+      await tx.execute(
+        sql`SELECT set_config('request.jwt.claim.sub', ${userId}, true), set_config('request.jwt.claim.role', 'authenticated', true)`
+      );
+      return fn(tx);
+    });
   }
 
   /**

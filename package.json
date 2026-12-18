@@ -11,6 +11,8 @@
   },
   "dependencies": {
     "@google/genai": "^3.9.0",
+    "@supabase/ssr": "^0.12.7",
+    "@supabase/supabase-js": "^2.120.1",
     "better-sqlite3": "^13.2.0",
     "drizzle-orm": "^0.45.4",
     "katex": "^0.19.1",

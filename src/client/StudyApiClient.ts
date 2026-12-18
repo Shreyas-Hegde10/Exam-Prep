@@ -152,6 +152,7 @@ export class StudyApiClient {
     );
 
     if (!response.ok) {
+      this.handleUnauthorized(response.status);
       const message = await this.readApiErrorMessage(
         response,
         "Failed to complete chapter exam"
@@ -225,6 +226,16 @@ export class StudyApiClient {
     return `${this._baseUrl}${path}`;
   }
 
+  private handleUnauthorized(status: number): void {
+    if (
+      status === 401 &&
+      typeof window !== "undefined" &&
+      window.location.pathname !== "/login"
+    ) {
+      window.location.assign("/login");
+    }
+  }
+
   private async getJson<TResponse>(
     path: string,
     fallbackError: string,
@@ -236,6 +247,7 @@ export class StudyApiClient {
     });
 
     if (!response.ok) {
+      this.handleUnauthorized(response.status);
       const message = await this.readApiErrorMessage(response, fallbackError);
       throw new ApiHttpError(message, response.status);
     }
@@ -258,6 +270,7 @@ export class StudyApiClient {
     });
 
     if (!response.ok) {
+      this.handleUnauthorized(response.status);
       const message = await this.readApiErrorMessage(response, fallbackError);
       throw new ApiHttpError(message, response.status);
     }

@@ -67,66 +67,80 @@ export class FlashcardService {
   }
 
   /**
-   * Loads a chapter and its microconcepts, counts `mastered`/`wrong`/`unseen`,
-   * computes `FlashcardWorkspaceMode`, and returns `FlashcardWorkspaceResponse`
-   * (or `null` if the chapter is not found).
+   * Loads a chapter and its microconcepts inside `runAsUser(userId, ...)`,
+   * counts `mastered`/`wrong`/`unseen`, computes `FlashcardWorkspaceMode`, and
+   * returns `FlashcardWorkspaceResponse` (or `null` if the chapter is not found).
    */
   public async getWorkspace(
-    chapterNumber: number
+    chapterNumber: number,
+    userId: string
   ): Promise<FlashcardWorkspaceResponse | null> {
-    const chapter = await this._chapterRepo.findByChapterNumber(chapterNumber);
-    if (!chapter) {
-      return null;
-    }
-
-    const microconcepts =
-      await this._microconceptRepo.findWithProgressByChapterId(chapter.id);
-
-    let masteredCount = 0;
-    let wrongCount = 0;
-    let unseenCount = 0;
-
-    const items = microconcepts.map((card) => {
-      if (card.status === "mastered") {
-        masteredCount += 1;
-      } else if (card.status === "wrong") {
-        wrongCount += 1;
-      } else {
-        unseenCount += 1;
+    return this._dbManager.runAsUser(userId, async (tx) => {
+      const chapter = await this._chapterRepo.findByChapterNumber(
+        chapterNumber,
+        userId,
+        tx
+      );
+      if (!chapter) {
+        return null;
       }
-      return card.toFlashcardItemDTO();
+
+      const microconcepts =
+        await this._microconceptRepo.findWithProgressByChapterId(
+          chapter.id,
+          userId,
+          tx
+        );
+
+      let masteredCount = 0;
+      let wrongCount = 0;
+      let unseenCount = 0;
+
+      const items = microconcepts.map((card) => {
+        if (card.status === "mastered") {
+          masteredCount += 1;
+        } else if (card.status === "wrong") {
+          wrongCount += 1;
+        } else {
+          unseenCount += 1;
+        }
+        return card.toFlashcardItemDTO();
+      });
+
+      let mode: FlashcardWorkspaceMode;
+      if (unseenCount > 0) {
+        mode = "main";
+      } else if (wrongCount > 0) {
+        mode = "remediation";
+      } else {
+        mode = "completed";
+      }
+
+      return {
+        chapter: chapter.toMetaDTO(),
+        mode,
+        totalCount: items.length,
+        masteredCount,
+        wrongCount,
+        unseenCount,
+        microconcepts: items,
+      };
     });
-
-    let mode: FlashcardWorkspaceMode;
-    if (unseenCount > 0) {
-      mode = "main";
-    } else if (wrongCount > 0) {
-      mode = "remediation";
-    } else {
-      mode = "completed";
-    }
-
-    return {
-      chapter: chapter.toMetaDTO(),
-      mode,
-      totalCount: items.length,
-      masteredCount,
-      wrongCount,
-      unseenCount,
-      microconcepts: items,
-    };
   }
 
   /**
-   * Loads the target `MicroconceptModel`, grades via `grader.gradeFlashcard()`,
-   * updates progress and checks chapter-wide mastery inside `runInTransaction`,
-   * and returns `GradeFlashcardResponse` (or `null` if not found).
+   * Loads the target `MicroconceptModel` inside `runAsUser(userId, ...)`,
+   * grades via `grader.gradeFlashcard()` outside any DB transaction, updates
+   * progress and checks chapter-wide mastery inside a second
+   * `runAsUser(userId, ...)` transaction, and returns `GradeFlashcardResponse`
+   * (or `null` if not found).
    */
   public async gradeFlashcard(
-    request: GradeFlashcardRequest
+    request: GradeFlashcardRequest,
+    userId: string
   ): Promise<GradeFlashcardResponse | null> {
-    const microconcept = await this._microconceptRepo.findById(
-      request.microconceptId
+    const microconcept = await this._dbManager.runAsUser(userId, (tx) =>
+      this._microconceptRepo.findById(request.microconceptId, userId, tx)
     );
     if (!microconcept) {
       return null;
@@ -138,9 +152,9 @@ export class FlashcardService {
       microconcept.workedSolutionMarkdown
     );
 
-    const allMastered = await this._dbManager.runInTransaction(async (tx) => {
+    const allMastered = await this._dbManager.runAsUser(userId, async (tx) => {
       const current =
-        (await this._microconceptRepo.findById(microconcept.id, tx)) ??
+        (await this._microconceptRepo.findById(microconcept.id, userId, tx)) ??
         microconcept;
 
       current.recordAttempt(
@@ -148,14 +162,19 @@ export class FlashcardService {
         gradeResult.score,
         gradeResult.isCorrect
       );
-      await this._microconceptRepo.upsertProgress(current, tx);
+      await this._microconceptRepo.upsertProgress(current, userId, tx);
 
       const masteredAll = await this._microconceptRepo.areAllMasteredInChapter(
         current.chapterId,
+        userId,
         tx
       );
       if (masteredAll) {
-        await this._chapterRepo.markFlashcardsMastered(current.chapterId, tx);
+        await this._chapterRepo.markFlashcardsMastered(
+          current.chapterId,
+          userId,
+          tx
+        );
       }
 
       microconcept.status = current.status;

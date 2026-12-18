@@ -1,4 +1,4 @@
-import type { Chapter } from "@/db/schema";
+import type { Chapter, UserChapterProgress } from "@/db/schema";
 import type { ChapterMeta, ChapterSummary } from "@/lib/types";
 
 /**
@@ -224,16 +224,20 @@ export class ChapterModel {
   }
 
   /**
-   * Maps a Drizzle PostgreSQL `chapters` table row into a `ChapterModel`.
+   * Maps a Drizzle PostgreSQL `chapters` row and optional per-user
+   * `user_chapter_progress` row into a `ChapterModel`.
    */
-  static fromRow(row: Chapter): ChapterModel {
+  static fromRow(
+    row: Chapter,
+    progress?: UserChapterProgress | null
+  ): ChapterModel {
     return new ChapterModel({
       id: row.id,
       chapterNumber: row.chapterNumber,
       title: row.title,
-      isUnlocked: row.isUnlocked,
-      flashcardsMastered: row.flashcardsMastered,
-      examCompleted: row.examCompleted,
+      isUnlocked: progress?.isUnlocked ?? row.chapterNumber === 1,
+      flashcardsMastered: progress?.flashcardsMastered ?? false,
+      examCompleted: progress?.examCompleted ?? false,
     });
   }
 }

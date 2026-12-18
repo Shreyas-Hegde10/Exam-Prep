@@ -1,11 +1,14 @@
 import {
   boolean,
+  index,
   integer,
   pgTable,
   real,
   serial,
   text,
   timestamp,
+  unique,
+  uuid,
   vector,
 } from "drizzle-orm/pg-core";
 
@@ -15,10 +18,29 @@ export const chapters = pgTable("chapters", {
   id: serial("id").primaryKey(),
   chapterNumber: integer("chapter_number").notNull().unique(),
   title: text("title").notNull(),
-  isUnlocked: boolean("is_unlocked").notNull().default(false),
-  flashcardsMastered: boolean("flashcards_mastered").notNull().default(false),
-  examCompleted: boolean("exam_completed").notNull().default(false),
 });
+
+export const userChapterProgress = pgTable(
+  "user_chapter_progress",
+  {
+    id: serial("id").primaryKey(),
+    // Nullable during legacy transition; FK to auth.users(id) ON DELETE CASCADE enforced in SQL migration.
+    userId: uuid("user_id"),
+    chapterId: integer("chapter_id")
+      .notNull()
+      .references(() => chapters.id, { onDelete: "cascade" }),
+    isUnlocked: boolean("is_unlocked").notNull().default(false),
+    flashcardsMastered: boolean("flashcards_mastered").notNull().default(false),
+    examCompleted: boolean("exam_completed").notNull().default(false),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow(),
+  },
+  (table) => [
+    unique("user_chapter_progress_user_chapter_uniq").on(
+      table.userId,
+      table.chapterId
+    ),
+  ]
+);
 
 export const microconcepts = pgTable("microconcepts", {
   id: serial("id").primaryKey(),
@@ -41,20 +63,29 @@ export const microconcepts = pgTable("microconcepts", {
   workedSolutionMarkdown: text("worked_solution_markdown").notNull(),
 });
 
-export const flashcardProgress = pgTable("flashcard_progress", {
-  id: serial("id").primaryKey(),
-  microconceptId: integer("microconcept_id")
-    .notNull()
-    .unique()
-    .references(() => microconcepts.id, { onDelete: "cascade" }),
-  status: text("status", { enum: ["unseen", "wrong", "mastered"] })
-    .notNull()
-    .default("unseen"),
-  attemptsCount: integer("attempts_count").notNull().default(0),
-  lastUserAnswer: text("last_user_answer"),
-  lastSimilarityScore: real("last_similarity_score"),
-  updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow(),
-});
+export const flashcardProgress = pgTable(
+  "flashcard_progress",
+  {
+    id: serial("id").primaryKey(),
+    userId: uuid("user_id"),
+    microconceptId: integer("microconcept_id")
+      .notNull()
+      .references(() => microconcepts.id, { onDelete: "cascade" }),
+    status: text("status", { enum: ["unseen", "wrong", "mastered"] })
+      .notNull()
+      .default("unseen"),
+    attemptsCount: integer("attempts_count").notNull().default(0),
+    lastUserAnswer: text("last_user_answer"),
+    lastSimilarityScore: real("last_similarity_score"),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow(),
+  },
+  (table) => [
+    unique("flashcard_progress_user_microconcept_uniq").on(
+      table.userId,
+      table.microconceptId
+    ),
+  ]
+);
 
 export const examQuestions = pgTable("exam_questions", {
   id: serial("id").primaryKey(),
@@ -72,33 +103,55 @@ export const examQuestions = pgTable("exam_questions", {
   workedSolutionMarkdown: text("worked_solution_markdown").notNull(),
 });
 
-export const examAttempts = pgTable("exam_attempts", {
-  id: serial("id").primaryKey(),
-  examChapterNumber: integer("exam_chapter_number").notNull(),
-  questionId: integer("question_id")
-    .notNull()
-    .references(() => examQuestions.id, { onDelete: "cascade" }),
-  userAnswer: text("user_answer").notNull(),
-  similarityScore: real("similarity_score").notNull(),
-  isCorrect: boolean("is_correct").notNull(),
-  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow(),
-});
+export const examAttempts = pgTable(
+  "exam_attempts",
+  {
+    id: serial("id").primaryKey(),
+    userId: uuid("user_id"),
+    examChapterNumber: integer("exam_chapter_number").notNull(),
+    questionId: integer("question_id")
+      .notNull()
+      .references(() => examQuestions.id, { onDelete: "cascade" }),
+    userAnswer: text("user_answer").notNull(),
+    similarityScore: real("similarity_score").notNull(),
+    isCorrect: boolean("is_correct").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow(),
+  },
+  (table) => [
+    index("exam_attempts_user_chapter_idx").on(
+      table.userId,
+      table.examChapterNumber
+    ),
+  ]
+);
 
-export const carryoverQueue = pgTable("carryover_queue", {
-  id: serial("id").primaryKey(),
-  questionId: integer("question_id")
-    .notNull()
-    .unique()
-    .references(() => examQuestions.id, { onDelete: "cascade" }),
-  originChapterNumber: integer("origin_chapter_number").notNull(),
-  status: text("status", { enum: ["active", "retired"] })
-    .notNull()
-    .default("active"),
-  updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow(),
-});
+export const carryoverQueue = pgTable(
+  "carryover_queue",
+  {
+    id: serial("id").primaryKey(),
+    userId: uuid("user_id"),
+    questionId: integer("question_id")
+      .notNull()
+      .references(() => examQuestions.id, { onDelete: "cascade" }),
+    originChapterNumber: integer("origin_chapter_number").notNull(),
+    status: text("status", { enum: ["active", "retired"] })
+      .notNull()
+      .default("active"),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow(),
+  },
+  (table) => [
+    unique("carryover_queue_user_question_uniq").on(
+      table.userId,
+      table.questionId
+    ),
+  ]
+);
 
 export type Chapter = typeof chapters.$inferSelect;
 export type NewChapter = typeof chapters.$inferInsert;
+
+export type UserChapterProgress = typeof userChapterProgress.$inferSelect;
+export type NewUserChapterProgress = typeof userChapterProgress.$inferInsert;
 
 export type Microconcept = typeof microconcepts.$inferSelect;
 export type NewMicroconcept = typeof microconcepts.$inferInsert;

@@ -82,51 +82,80 @@ export class ChapterExamService {
   }
 
   /**
-   * Fetches the chapter, then loads native questions and active carry-over
-   * questions concurrently via `Promise.all(...)`, returning
+   * Fetches the chapter, native questions, and active carry-over questions
+   * sequentially inside `runAsUser(userId, ...)`, returning
    * `ExamWorkspaceResponse` (or `null` if the chapter is not found).
    */
   public async getExamWorkspace(
-    chapterNumber: number
+    chapterNumber: number,
+    userId: string
   ): Promise<ExamWorkspaceResponse | null> {
-    const chapter = await this._chapterRepo.findByChapterNumber(chapterNumber);
-    if (!chapter) {
-      return null;
-    }
+    return this._dbManager.runAsUser(userId, async (tx) => {
+      const chapter = await this._chapterRepo.findByChapterNumber(
+        chapterNumber,
+        userId,
+        tx
+      );
+      if (!chapter) {
+        return null;
+      }
 
-    const [chapterQuestions, carryoverQuestions] = await Promise.all([
-      this._examRepo.findQuestionsByChapterId(chapter.id, chapterNumber),
-      this._examRepo.findActiveCarryoverBeforeChapter(chapterNumber),
-    ]);
+      const chapterQuestions = await this._examRepo.findQuestionsByChapterId(
+        chapter.id,
+        chapterNumber,
+        tx
+      );
+      const carryoverQuestions =
+        await this._examRepo.findActiveCarryoverBeforeChapter(
+          chapterNumber,
+          userId,
+          tx
+        );
 
-    const nativeItems = chapterQuestions.map((q) => q.toExamQuestionDTO());
-    const carryoverItems = carryoverQuestions.map((q) => q.toExamQuestionDTO());
-    const questions = [...nativeItems, ...carryoverItems];
+      const nativeItems = chapterQuestions.map((q) => q.toExamQuestionDTO());
+      const carryoverItems = carryoverQuestions.map((q) =>
+        q.toExamQuestionDTO()
+      );
+      const questions = [...nativeItems, ...carryoverItems];
 
-    return {
-      chapter: chapter.toMetaDTO(),
-      totalCount: questions.length,
-      chapterQuestionCount: nativeItems.length,
-      carryoverCount: carryoverItems.length,
-      questions,
-    };
+      return {
+        chapter: chapter.toMetaDTO(),
+        totalCount: questions.length,
+        chapterQuestionCount: nativeItems.length,
+        carryoverCount: carryoverItems.length,
+        questions,
+      };
+    });
   }
 
   /**
    * Validates chapter and question ownership (`originChapterNumber <=
-   * examChapterNumber`), grades via `grader.gradeExam()`, and atomically
-   * inserts the `ExamAttemptModel` and updates `CarryoverItemModel`
-   * (`activate()` on wrong, `retire()` on right).
+   * examChapterNumber`) inside `runAsUser(userId, ...)`, grades via
+   * `grader.gradeExam()` outside any DB transaction, and atomically inserts
+   * the `ExamAttemptModel` and updates `CarryoverItemModel` (`activate()` on
+   * wrong, `retire()` on right) in a second `runAsUser(userId, ...)` call.
    */
   public async gradeExamQuestion(
-    request: GradeExamRequest
+    request: GradeExamRequest,
+    userId: string
   ): Promise<GradeExamServiceResult> {
     const { examChapterNumber, questionId, userAnswer } = request;
 
-    const [examChapter, question] = await Promise.all([
-      this._chapterRepo.findByChapterNumber(examChapterNumber),
-      this._examRepo.findQuestionById(questionId),
-    ]);
+    const { examChapter, question } = await this._dbManager.runAsUser(
+      userId,
+      async (tx) => {
+        const chapter = await this._chapterRepo.findByChapterNumber(
+          examChapterNumber,
+          userId,
+          tx
+        );
+        const foundQuestion = await this._examRepo.findQuestionById(
+          questionId,
+          tx
+        );
+        return { examChapter: chapter, question: foundQuestion };
+      }
+    );
 
     if (!examChapter) {
       return {
@@ -156,7 +185,7 @@ export class ChapterExamService {
     );
 
     const { queuedForNextChapter, retiredFromCarryover } =
-      await this._dbManager.runInTransaction(async (tx) => {
+      await this._dbManager.runAsUser(userId, async (tx) => {
         const attempt = new ExamAttemptModel({
           examChapterNumber,
           questionId: question.id,
@@ -165,10 +194,11 @@ export class ChapterExamService {
           isCorrect: gradeResult.isCorrect,
           originChapterNumber: question.originChapterNumber,
         });
-        await this._examRepo.insertAttempt(attempt, tx);
+        await this._examRepo.insertAttempt(attempt, userId, tx);
 
         const existingCarryover = await this._examRepo.findCarryoverByQuestionId(
           question.id,
+          userId,
           tx
         );
 
@@ -182,7 +212,7 @@ export class ChapterExamService {
             });
           item.originChapterNumber = question.originChapterNumber;
           item.activate();
-          await this._examRepo.saveCarryoverItem(item, tx);
+          await this._examRepo.saveCarryoverItem(item, userId, tx);
 
           return {
             queuedForNextChapter: true,
@@ -192,7 +222,7 @@ export class ChapterExamService {
 
         if (existingCarryover) {
           const retired = existingCarryover.retire();
-          await this._examRepo.saveCarryoverItem(existingCarryover, tx);
+          await this._examRepo.saveCarryoverItem(existingCarryover, userId, tx);
           return {
             queuedForNextChapter: false,
             retiredFromCarryover: retired,
@@ -220,16 +250,18 @@ export class ChapterExamService {
 
   /**
    * Transactionally computes overall, chapter, and carryover score
-   * breakdowns, marks the chapter exam completed, unlocks chapter
-   * `chapterNumber + 1` (if it exists), and returns active carryover items up
-   * to `chapterNumber`.
+   * breakdowns inside `runAsUser(userId, ...)`, marks the chapter exam
+   * completed, unlocks chapter `chapterNumber + 1` (if it exists), and returns
+   * active carryover items up to `chapterNumber`.
    */
   public async completeExam(
-    chapterNumber: number
+    chapterNumber: number,
+    userId: string
   ): Promise<ExamCompleteResponse | null> {
-    return this._dbManager.runInTransaction(async (tx) => {
+    return this._dbManager.runAsUser(userId, async (tx) => {
       const chapter = await this._chapterRepo.findByChapterNumber(
         chapterNumber,
+        userId,
         tx
       );
       if (!chapter) {
@@ -238,6 +270,7 @@ export class ChapterExamService {
 
       const latestAttempts = await this._examRepo.findLatestAttemptsForChapter(
         chapterNumber,
+        userId,
         tx
       );
 
@@ -251,10 +284,11 @@ export class ChapterExamService {
         latestAttempts.filter((attempt) => attempt.isCarryoverAttempt())
       );
 
-      await this._chapterRepo.markExamCompleted(chapter.id, tx);
+      await this._chapterRepo.markExamCompleted(chapter.id, userId, tx);
 
       const nextChapter = await this._chapterRepo.findByChapterNumber(
         chapterNumber + 1,
+        userId,
         tx
       );
 
@@ -262,11 +296,12 @@ export class ChapterExamService {
       let queuedForNextChapter: CarryoverQueuedQuestion[] = [];
 
       if (nextChapter) {
-        await this._chapterRepo.unlockChapter(nextChapter.id, tx);
+        await this._chapterRepo.unlockChapter(nextChapter.id, userId, tx);
         unlockedChapterNumber = nextChapter.chapterNumber;
         queuedForNextChapter =
           await this._examRepo.findActiveCarryoverUpToChapter(
             chapterNumber,
+            userId,
             tx
           );
       }

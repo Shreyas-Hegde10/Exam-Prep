@@ -2,7 +2,8 @@ import type { CumulativeExamMode } from "@/lib/types";
 import { ServiceContainer } from "@/services/ServiceContainer";
 
 export async function GET(request: Request): Promise<Response> {
-  const { httpHelper, cumulativeExamService } = ServiceContainer.getInstance();
+  const { authService, httpHelper, cumulativeExamService } =
+    ServiceContainer.getInstance();
   await httpHelper.ensureDynamicRequest();
 
   const url = new URL(request.url);
@@ -10,9 +11,17 @@ export async function GET(request: Request): Promise<Response> {
   const mode: CumulativeExamMode = rawMode === "full" ? "full" : "weighted";
 
   try {
-    const payload = await cumulativeExamService.getCumulativeExam(mode);
+    const user = await authService.requireUser();
+    const payload = await cumulativeExamService.getCumulativeExam(
+      mode,
+      user.id
+    );
     return httpHelper.jsonOk(payload);
   } catch (error) {
+    const authResponse = httpHelper.handleAuthError(error);
+    if (authResponse) {
+      return authResponse;
+    }
     console.error({ mode, error }, "Failed to load cumulative exam");
     return httpHelper.jsonError("Failed to load cumulative exam.", 500);
   }

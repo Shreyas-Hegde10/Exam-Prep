@@ -1,4 +1,5 @@
 import { DatabaseManager } from "@/db/DatabaseManager";
+import { AuthService } from "@/lib/auth";
 import { HttpContextHelper } from "@/lib/http/HttpContextHelper";
 import {
   ChapterRepository,
@@ -11,18 +12,17 @@ import { ChapterService } from "./ChapterService";
 import { CumulativeExamService } from "./CumulativeExamService";
 import { FlashcardService } from "./FlashcardService";
 
-const globalForContainer = globalThis as typeof globalThis & {
-  __studyServiceContainer?: ServiceContainer;
-};
+let containerInstance: ServiceContainer | null = null;
 
 /**
  * Composition root that wires together the singleton `DatabaseManager`,
- * `GeminiEmbeddingClient`, `SemanticGrader`, `HttpContextHelper`, Repositories,
- * and Domain Services. Exposes getters and setters for each wired instance so
- * API routes stay minimal and tests can substitute mocks.
+ * `AuthService`, `GeminiEmbeddingClient`, `SemanticGrader`, `HttpContextHelper`,
+ * Repositories, and Domain Services. Exposes getters and setters for each wired
+ * instance so API routes stay minimal and tests can substitute mocks.
  */
 export class ServiceContainer {
   private _dbManager: DatabaseManager;
+  private _authService: AuthService;
   private _httpHelper: HttpContextHelper;
   private _embeddingClient: GeminiEmbeddingClient;
   private _grader: SemanticGrader;
@@ -39,6 +39,7 @@ export class ServiceContainer {
    */
   constructor() {
     this._dbManager = DatabaseManager.getInstance();
+    this._authService = new AuthService();
     this._httpHelper = new HttpContextHelper();
     this._embeddingClient = new GeminiEmbeddingClient();
     this._grader = new SemanticGrader(this._embeddingClient);
@@ -48,6 +49,7 @@ export class ServiceContainer {
     this._examRepo = new ExamRepository(this._dbManager);
 
     this._chapterService = new ChapterService(
+      this._dbManager,
       this._chapterRepo,
       this._microconceptRepo,
       this._examRepo
@@ -65,6 +67,7 @@ export class ServiceContainer {
       this._grader
     );
     this._cumulativeExamService = new CumulativeExamService(
+      this._dbManager,
       this._examRepo,
       this._grader
     );
@@ -76,6 +79,14 @@ export class ServiceContainer {
 
   public set dbManager(value: DatabaseManager) {
     this._dbManager = value;
+  }
+
+  public get authService(): AuthService {
+    return this._authService;
+  }
+
+  public set authService(value: AuthService) {
+    this._authService = value;
   }
 
   public get httpHelper(): HttpContextHelper {
@@ -159,19 +170,22 @@ export class ServiceContainer {
   }
 
   /**
-   * Returns the shared `globalThis`-cached composition root instance.
+   * Returns the module-scoped composition root instance. Unlike
+   * `DatabaseManager`, this is intentionally not cached on `globalThis` so
+   * Next.js HMR reloads rebuild fresh service/helper instances while reusing
+   * the shared database pool.
    */
   public static getInstance(): ServiceContainer {
-    if (!globalForContainer.__studyServiceContainer) {
-      globalForContainer.__studyServiceContainer = new ServiceContainer();
+    if (!containerInstance) {
+      containerInstance = new ServiceContainer();
     }
-    return globalForContainer.__studyServiceContainer;
+    return containerInstance;
   }
 
   /**
    * Resets the singleton instance (useful for isolated tests).
    */
   public static resetInstance(): void {
-    delete globalForContainer.__studyServiceContainer;
+    containerInstance = null;
   }
 }

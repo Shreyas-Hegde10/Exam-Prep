@@ -1,3 +1,4 @@
+import type { DatabaseManager } from "@/db/DatabaseManager";
 import type {
   CumulativeExamMode,
   CumulativeExamQuestionItem,
@@ -44,6 +45,7 @@ export type GradeCumulativeServiceResult =
  * and sentinel-chapter grading (`examChapterNumber = 0`).
  */
 export class CumulativeExamService {
+  private _dbManager: DatabaseManager;
   private _examRepo: ExamRepository;
   private _grader: SemanticGrader;
   private _weightedSlugs: readonly string[];
@@ -52,15 +54,28 @@ export class CumulativeExamService {
   private _sentinelChapterNumber: number;
 
   /**
-   * Initializes the service with its dependencies and default blueprint slugs.
+   * Initializes the service with its database manager, dependencies, and default blueprint slugs.
    */
-  constructor(examRepo: ExamRepository, grader: SemanticGrader) {
+  constructor(
+    dbManager: DatabaseManager,
+    examRepo: ExamRepository,
+    grader: SemanticGrader
+  ) {
+    this._dbManager = dbManager;
     this._examRepo = examRepo;
     this._grader = grader;
     this._weightedSlugs = WEIGHTED_FINAL_SLUGS;
     this._minChapter = 1;
     this._maxChapter = 5;
     this._sentinelChapterNumber = 0;
+  }
+
+  public get dbManager(): DatabaseManager {
+    return this._dbManager;
+  }
+
+  public set dbManager(value: DatabaseManager) {
+    this._dbManager = value;
   }
 
   public get examRepo(): ExamRepository {
@@ -145,16 +160,20 @@ export class CumulativeExamService {
   }
 
   /**
-   * Fetches Chapters 1–5 questions asynchronously, assigns topic sections,
-   * filters/orders by `_weightedSlugs` when `mode === "weighted"` (falling back
-   * to all if custom seeds differ), and returns `CumulativeExamResponse`.
+   * Fetches Chapters 1–5 questions inside `runAsUser(userId, ...)`, assigns
+   * topic sections, filters/orders by `_weightedSlugs` when `mode === "weighted"`
+   * (falling back to all if custom seeds differ), and returns `CumulativeExamResponse`.
    */
   public async getCumulativeExam(
-    mode: CumulativeExamMode
+    mode: CumulativeExamMode,
+    userId: string
   ): Promise<CumulativeExamResponse> {
-    const models = await this._examRepo.findQuestionsInChapterRange(
-      this._minChapter,
-      this._maxChapter
+    const models = await this._dbManager.runAsUser(userId, (tx) =>
+      this._examRepo.findQuestionsInChapterRange(
+        this._minChapter,
+        this._maxChapter,
+        tx
+      )
     );
 
     const allQuestions: CumulativeExamQuestionItem[] = models.map((model) => {
@@ -189,16 +208,21 @@ export class CumulativeExamService {
   }
 
   /**
-   * Validates the question is within Chapters `[minChapter, maxChapter]`,
-   * grades via `grader.gradeExam()`, inserts an `ExamAttemptModel` with
-   * `sentinelChapterNumber` (`0`), and returns `GradeCumulativeServiceResult`.
+   * Validates the question is within Chapters `[minChapter, maxChapter]` inside
+   * `runAsUser(userId, ...)`, grades via `grader.gradeExam()` outside any DB
+   * transaction, inserts an `ExamAttemptModel` with `sentinelChapterNumber`
+   * (`0`) inside a second `runAsUser(userId, ...)`, and returns
+   * `GradeCumulativeServiceResult`.
    */
   public async gradeCumulativeQuestion(
-    request: GradeCumulativeRequest
+    request: GradeCumulativeRequest,
+    userId: string
   ): Promise<GradeCumulativeServiceResult> {
     const { questionId, userAnswer } = request;
 
-    const question = await this._examRepo.findQuestionById(questionId);
+    const question = await this._dbManager.runAsUser(userId, (tx) =>
+      this._examRepo.findQuestionById(questionId, tx)
+    );
     if (!question) {
       return {
         status: "not_found",
@@ -230,7 +254,9 @@ export class CumulativeExamService {
       isCorrect: gradeResult.isCorrect,
       originChapterNumber: question.originChapterNumber,
     });
-    await this._examRepo.insertAttempt(attempt);
+    await this._dbManager.runAsUser(userId, (tx) =>
+      this._examRepo.insertAttempt(attempt, userId, tx)
+    );
 
     return {
       status: "ok",

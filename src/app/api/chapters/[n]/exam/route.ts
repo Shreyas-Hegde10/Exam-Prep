@@ -8,23 +8,34 @@ export async function GET(
   _request: Request,
   context: RouteParams
 ): Promise<Response> {
-  const { httpHelper, chapterExamService } = ServiceContainer.getInstance();
+  const { authService, httpHelper, chapterExamService } =
+    ServiceContainer.getInstance();
   await httpHelper.ensureDynamicRequest();
 
-  const { n } = await context.params;
-  const chapterNumber = httpHelper.parseChapterNumber(n);
-  if (chapterNumber === null) {
-    return httpHelper.jsonError("Invalid chapter number.", 400);
-  }
-
+  let chapterNumber: number | null = null;
   try {
-    const payload = await chapterExamService.getExamWorkspace(chapterNumber);
+    const user = await authService.requireUser();
+
+    const { n } = await context.params;
+    chapterNumber = httpHelper.parseChapterNumber(n);
+    if (chapterNumber === null) {
+      return httpHelper.jsonError("Invalid chapter number.", 400);
+    }
+
+    const payload = await chapterExamService.getExamWorkspace(
+      chapterNumber,
+      user.id
+    );
     if (!payload) {
       return httpHelper.jsonError(`Chapter ${chapterNumber} not found.`, 404);
     }
 
     return httpHelper.jsonOk(payload);
   } catch (error) {
+    const authResponse = httpHelper.handleAuthError(error);
+    if (authResponse) {
+      return authResponse;
+    }
     console.error({ chapterNumber, error }, "Failed to load chapter exam");
     return httpHelper.jsonError("Failed to load chapter exam.", 500);
   }

@@ -1,5 +1,6 @@
 import { NextResponse, connection } from "next/server";
 import { type z } from "zod";
+import { UnauthorizedError } from "@/lib/auth";
 import {
   EmbeddingServiceError,
   MissingReferenceEmbeddingError,
@@ -125,6 +126,20 @@ export class HttpContextHelper {
         headers: { "Cache-Control": this._defaultCacheControl },
       }
     );
+  }
+
+  /**
+   * Maps {@link UnauthorizedError} instances to a `401` JSON response,
+   * returning `null` for all other error types.
+   */
+  public handleAuthError(error: unknown): NextResponse | null {
+    if (error instanceof UnauthorizedError) {
+      return this.jsonError(
+        error.message || "Authentication required.",
+        401
+      );
+    }
+    return null;
   }
 
   /**

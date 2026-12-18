@@ -209,14 +209,16 @@ export class ExamRepository {
   }
 
   /**
-   * Inserts a row into `exam_attempts` reading the model's getters.
+   * Inserts a row into `exam_attempts` reading the model's getters for the given user.
    */
   public async insertAttempt(
     attempt: ExamAttemptModel,
+    userId: string,
     tx?: DbExecutor
   ): Promise<void> {
     const client: DbExecutor = tx ?? this._dbManager.db;
     await client.insert(examAttempts).values({
+      userId,
       examChapterNumber: attempt.examChapterNumber,
       questionId: attempt.questionId,
       userAnswer: attempt.userAnswer,
@@ -226,11 +228,12 @@ export class ExamRepository {
   }
 
   /**
-   * Queries `exam_attempts` for a chapter exam ordered newest-first and
+   * Queries `exam_attempts` for a user's chapter exam ordered newest-first and
    * deduplicates to the latest attempt per `questionId`.
    */
   public async findLatestAttemptsForChapter(
     examChapterNumber: number,
+    userId: string,
     tx?: DbExecutor
   ): Promise<ExamAttemptModel[]> {
     const client: DbExecutor = tx ?? this._dbManager.db;
@@ -248,7 +251,12 @@ export class ExamRepository {
       .from(examAttempts)
       .innerJoin(examQuestions, eq(examAttempts.questionId, examQuestions.id))
       .innerJoin(chapters, eq(examQuestions.chapterId, chapters.id))
-      .where(eq(examAttempts.examChapterNumber, examChapterNumber))
+      .where(
+        and(
+          eq(examAttempts.examChapterNumber, examChapterNumber),
+          eq(examAttempts.userId, userId)
+        )
+      )
       .orderBy(desc(examAttempts.id));
 
     const seen = new Set<number>();
@@ -276,11 +284,12 @@ export class ExamRepository {
   }
 
   /**
-   * Returns active carry-over questions with `origin_chapter_number <
-   * chapterNumber` for exam delivery.
+   * Returns active carry-over questions for the user with
+   * `origin_chapter_number < chapterNumber` for exam delivery.
    */
   public async findActiveCarryoverBeforeChapter(
     chapterNumber: number,
+    userId: string,
     tx?: DbExecutor
   ): Promise<ExamQuestionModel[]> {
     const client: DbExecutor = tx ?? this._dbManager.db;
@@ -301,6 +310,7 @@ export class ExamRepository {
       .innerJoin(examQuestions, eq(carryoverQueue.questionId, examQuestions.id))
       .where(
         and(
+          eq(carryoverQueue.userId, userId),
           eq(carryoverQueue.status, "active"),
           lt(carryoverQueue.originChapterNumber, chapterNumber)
         )
@@ -330,11 +340,12 @@ export class ExamRepository {
   }
 
   /**
-   * Returns active carry-over questions with `origin_chapter_number <=
-   * chapterNumber` queued for the next chapter.
+   * Returns active carry-over questions for the user with
+   * `origin_chapter_number <= chapterNumber` queued for the next chapter.
    */
   public async findActiveCarryoverUpToChapter(
     chapterNumber: number,
+    userId: string,
     tx?: DbExecutor
   ): Promise<CarryoverQueuedQuestion[]> {
     const client: DbExecutor = tx ?? this._dbManager.db;
@@ -349,6 +360,7 @@ export class ExamRepository {
       .innerJoin(examQuestions, eq(carryoverQueue.questionId, examQuestions.id))
       .where(
         and(
+          eq(carryoverQueue.userId, userId),
           eq(carryoverQueue.status, "active"),
           lte(carryoverQueue.originChapterNumber, chapterNumber)
         )
@@ -376,10 +388,11 @@ export class ExamRepository {
   }
 
   /**
-   * Looks up an existing carry-over record for a question.
+   * Looks up an existing carry-over record for a user and question.
    */
   public async findCarryoverByQuestionId(
     questionId: number,
+    userId: string,
     tx?: DbExecutor
   ): Promise<CarryoverItemModel | null> {
     const client: DbExecutor = tx ?? this._dbManager.db;
@@ -392,7 +405,12 @@ export class ExamRepository {
         updatedAt: carryoverQueue.updatedAt,
       })
       .from(carryoverQueue)
-      .where(eq(carryoverQueue.questionId, questionId))
+      .where(
+        and(
+          eq(carryoverQueue.questionId, questionId),
+          eq(carryoverQueue.userId, userId)
+        )
+      )
       .limit(1);
 
     if (!row) {
@@ -409,24 +427,26 @@ export class ExamRepository {
   }
 
   /**
-   * Upserts a `carryover_queue` row (`updatedAt: sql\`NOW()\``) via
+   * Upserts a per-user `carryover_queue` row (`updatedAt: sql\`NOW()\``) via
    * `onConflictDoUpdate`.
    */
   public async saveCarryoverItem(
     item: CarryoverItemModel,
+    userId: string,
     tx?: DbExecutor
   ): Promise<void> {
     const client: DbExecutor = tx ?? this._dbManager.db;
     await client
       .insert(carryoverQueue)
       .values({
+        userId,
         questionId: item.questionId,
         originChapterNumber: item.originChapterNumber,
         status: item.status,
         updatedAt: sql`NOW()`,
       })
       .onConflictDoUpdate({
-        target: carryoverQueue.questionId,
+        target: [carryoverQueue.userId, carryoverQueue.questionId],
         set: {
           originChapterNumber: item.originChapterNumber,
           status: item.status,

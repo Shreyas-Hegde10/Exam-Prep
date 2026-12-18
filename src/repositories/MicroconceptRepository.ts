@@ -1,4 +1,4 @@
-import { asc, eq, sql } from "drizzle-orm";
+import { and, asc, eq, sql } from "drizzle-orm";
 import type { DatabaseManager, DbExecutor } from "@/db/DatabaseManager";
 import { flashcardProgress, microconcepts } from "@/db/schema";
 import { MediaItemModel, MicroconceptModel } from "@/models";
@@ -27,11 +27,12 @@ export class MicroconceptRepository {
   }
 
   /**
-   * Retrieves a single microconcept with its current `flashcard_progress` and
-   * `pgvector` `accepted_embedding`.
+   * Retrieves a single microconcept with the user's current `flashcard_progress`
+   * and `pgvector` `accepted_embedding`.
    */
   public async findById(
     microconceptId: number,
+    userId: string,
     tx?: DbExecutor
   ): Promise<MicroconceptModel | null> {
     const client: DbExecutor = tx ?? this._dbManager.db;
@@ -59,7 +60,10 @@ export class MicroconceptRepository {
       .from(microconcepts)
       .leftJoin(
         flashcardProgress,
-        eq(flashcardProgress.microconceptId, microconcepts.id)
+        and(
+          eq(flashcardProgress.microconceptId, microconcepts.id),
+          eq(flashcardProgress.userId, userId)
+        )
       )
       .where(eq(microconcepts.id, microconceptId))
       .limit(1);
@@ -91,11 +95,12 @@ export class MicroconceptRepository {
   }
 
   /**
-   * Retrieves all microconcepts for a chapter left-joined with
+   * Retrieves all microconcepts for a chapter left-joined with the user's
    * `flashcard_progress`, ordered by `order_index, id`.
    */
   public async findWithProgressByChapterId(
     chapterId: number,
+    userId: string,
     tx?: DbExecutor
   ): Promise<MicroconceptModel[]> {
     const client: DbExecutor = tx ?? this._dbManager.db;
@@ -123,7 +128,10 @@ export class MicroconceptRepository {
       .from(microconcepts)
       .leftJoin(
         flashcardProgress,
-        eq(flashcardProgress.microconceptId, microconcepts.id)
+        and(
+          eq(flashcardProgress.microconceptId, microconcepts.id),
+          eq(flashcardProgress.userId, userId)
+        )
       )
       .where(eq(microconcepts.chapterId, chapterId))
       .orderBy(asc(microconcepts.orderIndex), asc(microconcepts.id));
@@ -155,9 +163,10 @@ export class MicroconceptRepository {
 
   /**
    * Aggregates total and mastered flashcard counts per `chapterId` for the
-   * syllabus view.
+   * user's syllabus view.
    */
   public async getChapterFlashcardStats(
+    userId: string,
     tx?: DbExecutor
   ): Promise<Map<number, { total: number; mastered: number }>> {
     const client: DbExecutor = tx ?? this._dbManager.db;
@@ -169,7 +178,10 @@ export class MicroconceptRepository {
       .from(microconcepts)
       .leftJoin(
         flashcardProgress,
-        eq(flashcardProgress.microconceptId, microconcepts.id)
+        and(
+          eq(flashcardProgress.microconceptId, microconcepts.id),
+          eq(flashcardProgress.userId, userId)
+        )
       );
 
     const stats = new Map<number, { total: number; mastered: number }>();
@@ -186,18 +198,20 @@ export class MicroconceptRepository {
   }
 
   /**
-   * Upserts `flashcard_progress` via `onConflictDoUpdate` using the model's
-   * getters (`status`, `attemptsCount`, `lastUserAnswer`,
+   * Upserts per-user `flashcard_progress` via `onConflictDoUpdate` using the
+   * model's getters (`status`, `attemptsCount`, `lastUserAnswer`,
    * `lastSimilarityScore`, `updatedAt: sql\`NOW()\``).
    */
   public async upsertProgress(
     model: MicroconceptModel,
+    userId: string,
     tx?: DbExecutor
   ): Promise<void> {
     const client: DbExecutor = tx ?? this._dbManager.db;
     await client
       .insert(flashcardProgress)
       .values({
+        userId,
         microconceptId: model.id,
         status: model.status,
         attemptsCount: model.attemptsCount,
@@ -206,7 +220,7 @@ export class MicroconceptRepository {
         updatedAt: sql`NOW()`,
       })
       .onConflictDoUpdate({
-        target: flashcardProgress.microconceptId,
+        target: [flashcardProgress.userId, flashcardProgress.microconceptId],
         set: {
           status: model.status,
           attemptsCount: model.attemptsCount,
@@ -219,10 +233,11 @@ export class MicroconceptRepository {
 
   /**
    * Checks whether a chapter has at least one microconcept and every
-   * microconcept has status `"mastered"`.
+   * microconcept has status `"mastered"` for the given user.
    */
   public async areAllMasteredInChapter(
     chapterId: number,
+    userId: string,
     tx?: DbExecutor
   ): Promise<boolean> {
     const client: DbExecutor = tx ?? this._dbManager.db;
@@ -233,7 +248,10 @@ export class MicroconceptRepository {
       .from(microconcepts)
       .leftJoin(
         flashcardProgress,
-        eq(flashcardProgress.microconceptId, microconcepts.id)
+        and(
+          eq(flashcardProgress.microconceptId, microconcepts.id),
+          eq(flashcardProgress.userId, userId)
+        )
       )
       .where(eq(microconcepts.chapterId, chapterId));
 
