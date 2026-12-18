@@ -24,27 +24,28 @@ export async function POST(request: Request): Promise<Response> {
 
   const { examChapterNumber, questionId, userAnswer } = parsedBody.data;
 
-  const examChapter = db
-    .select({ id: chapters.id })
-    .from(chapters)
-    .where(eq(chapters.chapterNumber, examChapterNumber))
-    .get();
+  const [[examChapter], [question]] = await Promise.all([
+    db
+      .select({ id: chapters.id })
+      .from(chapters)
+      .where(eq(chapters.chapterNumber, examChapterNumber))
+      .limit(1),
+    db
+      .select({
+        id: examQuestions.id,
+        acceptedEmbedding: examQuestions.acceptedEmbedding,
+        workedSolutionMarkdown: examQuestions.workedSolutionMarkdown,
+        questionChapterNumber: chapters.chapterNumber,
+      })
+      .from(examQuestions)
+      .innerJoin(chapters, eq(examQuestions.chapterId, chapters.id))
+      .where(eq(examQuestions.id, questionId))
+      .limit(1),
+  ]);
 
   if (!examChapter) {
     return jsonError(`Chapter ${examChapterNumber} not found.`, 404);
   }
-
-  const question = db
-    .select({
-      id: examQuestions.id,
-      acceptedEmbedding: examQuestions.acceptedEmbedding,
-      workedSolutionMarkdown: examQuestions.workedSolutionMarkdown,
-      questionChapterNumber: chapters.chapterNumber,
-    })
-    .from(examQuestions)
-    .innerJoin(chapters, eq(examQuestions.chapterId, chapters.id))
-    .where(eq(examQuestions.id, questionId))
-    .get();
 
   if (!question) {
     return jsonError(`Exam question ${questionId} not found.`, 404);
@@ -73,45 +74,41 @@ export async function POST(request: Request): Promise<Response> {
   const { isCorrect, score } = gradeResult;
 
   try {
-    const { queuedForNextChapter, retiredFromCarryover } = db.transaction(
-      (tx) => {
-        tx.insert(examAttempts)
-          .values({
-            examChapterNumber,
-            questionId: question.id,
-            userAnswer,
-            similarityScore: score,
-            isCorrect: isCorrect ? 1 : 0,
-          })
-          .run();
+    const { queuedForNextChapter, retiredFromCarryover } = await db.transaction(
+      async (tx) => {
+        await tx.insert(examAttempts).values({
+          examChapterNumber,
+          questionId: question.id,
+          userAnswer,
+          similarityScore: score,
+          isCorrect,
+        });
 
-        const existingCarryover = tx
+        const [existingCarryover] = await tx
           .select({
             id: carryoverQueue.id,
             status: carryoverQueue.status,
           })
           .from(carryoverQueue)
           .where(eq(carryoverQueue.questionId, question.id))
-          .get();
+          .limit(1);
 
         if (!isCorrect) {
           if (existingCarryover) {
-            tx.update(carryoverQueue)
+            await tx
+              .update(carryoverQueue)
               .set({
                 status: "active",
                 originChapterNumber: question.questionChapterNumber,
-                updatedAt: sql`CURRENT_TIMESTAMP`,
+                updatedAt: sql`NOW()`,
               })
-              .where(eq(carryoverQueue.id, existingCarryover.id))
-              .run();
+              .where(eq(carryoverQueue.id, existingCarryover.id));
           } else {
-            tx.insert(carryoverQueue)
-              .values({
-                questionId: question.id,
-                originChapterNumber: question.questionChapterNumber,
-                status: "active",
-              })
-              .run();
+            await tx.insert(carryoverQueue).values({
+              questionId: question.id,
+              originChapterNumber: question.questionChapterNumber,
+              status: "active",
+            });
           }
 
           return {
@@ -121,13 +118,13 @@ export async function POST(request: Request): Promise<Response> {
         }
 
         if (existingCarryover) {
-          tx.update(carryoverQueue)
+          await tx
+            .update(carryoverQueue)
             .set({
               status: "retired",
-              updatedAt: sql`CURRENT_TIMESTAMP`,
+              updatedAt: sql`NOW()`,
             })
-            .where(eq(carryoverQueue.id, existingCarryover.id))
-            .run();
+            .where(eq(carryoverQueue.id, existingCarryover.id));
 
           return {
             queuedForNextChapter: false,

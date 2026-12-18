@@ -1,26 +1,30 @@
-import { sql } from "drizzle-orm";
 import {
-  blob,
+  boolean,
   integer,
+  pgTable,
   real,
-  sqliteTable,
+  serial,
   text,
-} from "drizzle-orm/sqlite-core";
+  timestamp,
+  vector,
+} from "drizzle-orm/pg-core";
 
-export const chapters = sqliteTable("chapters", {
-  id: integer("id").primaryKey({ autoIncrement: true }),
+export const EMBEDDING_DIMENSIONS = 3072;
+
+export const chapters = pgTable("chapters", {
+  id: serial("id").primaryKey(),
   chapterNumber: integer("chapter_number").notNull().unique(),
   title: text("title").notNull(),
-  isUnlocked: integer("is_unlocked").notNull().default(0),
-  flashcardsMastered: integer("flashcards_mastered").notNull().default(0),
-  examCompleted: integer("exam_completed").notNull().default(0),
+  isUnlocked: boolean("is_unlocked").notNull().default(false),
+  flashcardsMastered: boolean("flashcards_mastered").notNull().default(false),
+  examCompleted: boolean("exam_completed").notNull().default(false),
 });
 
-export const microconcepts = sqliteTable("microconcepts", {
-  id: integer("id").primaryKey({ autoIncrement: true }),
+export const microconcepts = pgTable("microconcepts", {
+  id: serial("id").primaryKey(),
   chapterId: integer("chapter_id")
     .notNull()
-    .references(() => chapters.id),
+    .references(() => chapters.id, { onDelete: "cascade" }),
   conceptTitle: text("concept_title").notNull(),
   slideRange: text("slide_range"),
   orderIndex: integer("order_index").notNull(),
@@ -31,62 +35,66 @@ export const microconcepts = sqliteTable("microconcepts", {
   mediaJson: text("media_json").notNull().default("[]"),
   prompt: text("prompt").notNull(),
   acceptedAnswer: text("accepted_answer").notNull(),
-  acceptedEmbedding: blob("accepted_embedding", { mode: "buffer" }),
+  acceptedEmbedding: vector("accepted_embedding", {
+    dimensions: EMBEDDING_DIMENSIONS,
+  }),
   workedSolutionMarkdown: text("worked_solution_markdown").notNull(),
 });
 
-export const flashcardProgress = sqliteTable("flashcard_progress", {
-  id: integer("id").primaryKey({ autoIncrement: true }),
+export const flashcardProgress = pgTable("flashcard_progress", {
+  id: serial("id").primaryKey(),
   microconceptId: integer("microconcept_id")
     .notNull()
     .unique()
-    .references(() => microconcepts.id),
+    .references(() => microconcepts.id, { onDelete: "cascade" }),
   status: text("status", { enum: ["unseen", "wrong", "mastered"] })
     .notNull()
     .default("unseen"),
   attemptsCount: integer("attempts_count").notNull().default(0),
   lastUserAnswer: text("last_user_answer"),
   lastSimilarityScore: real("last_similarity_score"),
-  updatedAt: text("updated_at").default(sql`CURRENT_TIMESTAMP`),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow(),
 });
 
-export const examQuestions = sqliteTable("exam_questions", {
-  id: integer("id").primaryKey({ autoIncrement: true }),
+export const examQuestions = pgTable("exam_questions", {
+  id: serial("id").primaryKey(),
   chapterId: integer("chapter_id")
     .notNull()
-    .references(() => chapters.id),
+    .references(() => chapters.id, { onDelete: "cascade" }),
   orderIndex: integer("order_index").notNull(),
   slug: text("slug").notNull().unique(),
   promptMarkdown: text("prompt_markdown").notNull(),
   mediaJson: text("media_json").notNull().default("[]"),
   acceptedAnswer: text("accepted_answer").notNull(),
-  acceptedEmbedding: blob("accepted_embedding", { mode: "buffer" }),
+  acceptedEmbedding: vector("accepted_embedding", {
+    dimensions: EMBEDDING_DIMENSIONS,
+  }),
   workedSolutionMarkdown: text("worked_solution_markdown").notNull(),
 });
 
-export const examAttempts = sqliteTable("exam_attempts", {
-  id: integer("id").primaryKey({ autoIncrement: true }),
+export const examAttempts = pgTable("exam_attempts", {
+  id: serial("id").primaryKey(),
   examChapterNumber: integer("exam_chapter_number").notNull(),
   questionId: integer("question_id")
     .notNull()
-    .references(() => examQuestions.id),
+    .references(() => examQuestions.id, { onDelete: "cascade" }),
   userAnswer: text("user_answer").notNull(),
   similarityScore: real("similarity_score").notNull(),
-  isCorrect: integer("is_correct").notNull(),
-  createdAt: text("created_at").default(sql`CURRENT_TIMESTAMP`),
+  isCorrect: boolean("is_correct").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow(),
 });
 
-export const carryoverQueue = sqliteTable("carryover_queue", {
-  id: integer("id").primaryKey({ autoIncrement: true }),
+export const carryoverQueue = pgTable("carryover_queue", {
+  id: serial("id").primaryKey(),
   questionId: integer("question_id")
     .notNull()
     .unique()
-    .references(() => examQuestions.id),
+    .references(() => examQuestions.id, { onDelete: "cascade" }),
   originChapterNumber: integer("origin_chapter_number").notNull(),
   status: text("status", { enum: ["active", "retired"] })
     .notNull()
     .default("active"),
-  updatedAt: text("updated_at").default(sql`CURRENT_TIMESTAMP`),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow(),
 });
 
 export type Chapter = typeof chapters.$inferSelect;

@@ -64,7 +64,7 @@ export async function GET(request: Request): Promise<Response> {
   const mode: CumulativeExamMode = rawMode === "full" ? "full" : "weighted";
 
   try {
-    const rows = db
+    const rows = await db
       .select({
         id: examQuestions.id,
         chapterId: examQuestions.chapterId,
@@ -83,8 +83,7 @@ export async function GET(request: Request): Promise<Response> {
         asc(chapters.chapterNumber),
         asc(examQuestions.orderIndex),
         asc(examQuestions.id)
-      )
-      .all();
+      );
 
     const allQuestions: CumulativeExamQuestionItem[] = rows.map((row) => ({
       id: row.id,

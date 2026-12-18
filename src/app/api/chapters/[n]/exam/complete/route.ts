@@ -29,102 +29,106 @@ export async function POST(
   }
 
   try {
-    const result = db.transaction<ExamCompleteResponse | null>((tx) => {
-      const chapter = tx
-        .select()
-        .from(chapters)
-        .where(eq(chapters.chapterNumber, chapterNumber))
-        .get();
+    const result = await db.transaction<ExamCompleteResponse | null>(
+      async (tx) => {
+        const [chapter] = await tx
+          .select()
+          .from(chapters)
+          .where(eq(chapters.chapterNumber, chapterNumber))
+          .limit(1);
 
-      if (!chapter) {
-        return null;
-      }
+        if (!chapter) {
+          return null;
+        }
 
-      const latestAttempts = getLatestExamAttemptsForChapter(chapterNumber, tx);
-      const overall = buildExamScoreBreakdown(latestAttempts);
-      const chapterBreakdown = buildExamScoreBreakdown(
-        latestAttempts.filter(
-          (attempt) => attempt.originChapterNumber === chapterNumber
-        )
-      );
-      const carryoverBreakdown = buildExamScoreBreakdown(
-        latestAttempts.filter(
-          (attempt) => attempt.originChapterNumber < chapterNumber
-        )
-      );
+        const latestAttempts = await getLatestExamAttemptsForChapter(
+          chapterNumber,
+          tx
+        );
+        const overall = buildExamScoreBreakdown(latestAttempts);
+        const chapterBreakdown = buildExamScoreBreakdown(
+          latestAttempts.filter(
+            (attempt) => attempt.originChapterNumber === chapterNumber
+          )
+        );
+        const carryoverBreakdown = buildExamScoreBreakdown(
+          latestAttempts.filter(
+            (attempt) => attempt.originChapterNumber < chapterNumber
+          )
+        );
 
-      tx.update(chapters)
-        .set({ examCompleted: 1 })
-        .where(eq(chapters.id, chapter.id))
-        .run();
+        await tx
+          .update(chapters)
+          .set({ examCompleted: true })
+          .where(eq(chapters.id, chapter.id));
 
-      const nextChapter = tx
-        .select({
-          id: chapters.id,
-          chapterNumber: chapters.chapterNumber,
-        })
-        .from(chapters)
-        .where(eq(chapters.chapterNumber, chapterNumber + 1))
-        .get();
-
-      let unlockedChapterNumber: number | null = null;
-      let queuedForNextChapter: CarryoverQueuedQuestion[] = [];
-
-      if (nextChapter) {
-        tx.update(chapters)
-          .set({ isUnlocked: 1 })
-          .where(eq(chapters.id, nextChapter.id))
-          .run();
-
-        unlockedChapterNumber = nextChapter.chapterNumber;
-
-        const activeQueue = tx
+        const [nextChapter] = await tx
           .select({
-            questionId: examQuestions.id,
-            slug: examQuestions.slug,
-            promptMarkdown: examQuestions.promptMarkdown,
-            originChapterNumber: carryoverQueue.originChapterNumber,
+            id: chapters.id,
+            chapterNumber: chapters.chapterNumber,
           })
-          .from(carryoverQueue)
-          .innerJoin(
-            examQuestions,
-            eq(carryoverQueue.questionId, examQuestions.id)
-          )
-          .where(
-            and(
-              eq(carryoverQueue.status, "active"),
-              lte(carryoverQueue.originChapterNumber, chapterNumber)
+          .from(chapters)
+          .where(eq(chapters.chapterNumber, chapterNumber + 1))
+          .limit(1);
+
+        let unlockedChapterNumber: number | null = null;
+        let queuedForNextChapter: CarryoverQueuedQuestion[] = [];
+
+        if (nextChapter) {
+          await tx
+            .update(chapters)
+            .set({ isUnlocked: true })
+            .where(eq(chapters.id, nextChapter.id));
+
+          unlockedChapterNumber = nextChapter.chapterNumber;
+
+          const activeQueue = await tx
+            .select({
+              questionId: examQuestions.id,
+              slug: examQuestions.slug,
+              promptMarkdown: examQuestions.promptMarkdown,
+              originChapterNumber: carryoverQueue.originChapterNumber,
+            })
+            .from(carryoverQueue)
+            .innerJoin(
+              examQuestions,
+              eq(carryoverQueue.questionId, examQuestions.id)
             )
-          )
-          .orderBy(
-            asc(carryoverQueue.originChapterNumber),
-            asc(examQuestions.orderIndex),
-            asc(examQuestions.id)
-          )
-          .all();
+            .where(
+              and(
+                eq(carryoverQueue.status, "active"),
+                lte(carryoverQueue.originChapterNumber, chapterNumber)
+              )
+            )
+            .orderBy(
+              asc(carryoverQueue.originChapterNumber),
+              asc(examQuestions.orderIndex),
+              asc(examQuestions.id)
+            );
 
-        queuedForNextChapter = activeQueue.map((row) => ({
-          questionId: row.questionId,
-          slug: row.slug,
-          promptMarkdown: row.promptMarkdown,
-          originChapterNumber: row.originChapterNumber,
-          carryoverBadgeText: formatCarryoverBadge(row.originChapterNumber),
-        }));
+          queuedForNextChapter = activeQueue.map((row) => ({
+            questionId: row.questionId,
+            slug: row.slug,
+            promptMarkdown: row.promptMarkdown,
+            originChapterNumber: row.originChapterNumber,
+            carryoverBadgeText: formatCarryoverBadge(row.originChapterNumber),
+          }));
+        }
+
+        return {
+          chapterNumber,
+          unlockedChapterNumber,
+          examCompleted: true,
+          totalQuestions: overall.total,
+          correctCount: overall.correct,
+          incorrectCount: overall.incorrect,
+          scorePercent: overall.scorePercent,
+          chapterBreakdown,
+          carryoverBreakdown,
+          queuedForNextChapter,
+        };
       }
-
-      return {
-        chapterNumber,
-        unlockedChapterNumber,
-        examCompleted: true,
-        totalQuestions: overall.total,
-        correctCount: overall.correct,
-        incorrectCount: overall.incorrect,
-        scorePercent: overall.scorePercent,
-        chapterBreakdown,
-        carryoverBreakdown,
-        queuedForNextChapter,
-      };
-    });
+    );
 
     if (!result) {
       return jsonError(`Chapter ${chapterNumber} not found.`, 404);

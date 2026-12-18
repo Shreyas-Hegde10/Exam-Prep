@@ -29,59 +29,58 @@ export async function GET(
   }
 
   try {
-    const chapter = db
+    const [chapter] = await db
       .select()
       .from(chapters)
       .where(eq(chapters.chapterNumber, chapterNumber))
-      .get();
+      .limit(1);
 
     if (!chapter) {
       return jsonError(`Chapter ${chapterNumber} not found.`, 404);
     }
 
-    const chapterQuestionRows = db
-      .select({
-        id: examQuestions.id,
-        chapterId: examQuestions.chapterId,
-        orderIndex: examQuestions.orderIndex,
-        slug: examQuestions.slug,
-        promptMarkdown: examQuestions.promptMarkdown,
-        mediaJson: examQuestions.mediaJson,
-        workedSolutionMarkdown: examQuestions.workedSolutionMarkdown,
-      })
-      .from(examQuestions)
-      .where(eq(examQuestions.chapterId, chapter.id))
-      .orderBy(asc(examQuestions.orderIndex), asc(examQuestions.id))
-      .all();
-
-    const carryoverRows = db
-      .select({
-        id: examQuestions.id,
-        chapterId: examQuestions.chapterId,
-        orderIndex: examQuestions.orderIndex,
-        slug: examQuestions.slug,
-        promptMarkdown: examQuestions.promptMarkdown,
-        mediaJson: examQuestions.mediaJson,
-        workedSolutionMarkdown: examQuestions.workedSolutionMarkdown,
-        originChapterNumber: carryoverQueue.originChapterNumber,
-      })
-      .from(carryoverQueue)
-      .innerJoin(
-        examQuestions,
-        eq(carryoverQueue.questionId, examQuestions.id)
-      )
-      .where(
-        and(
-          eq(carryoverQueue.status, "active"),
-          lt(carryoverQueue.originChapterNumber, chapterNumber)
+    const [chapterQuestionRows, carryoverRows] = await Promise.all([
+      db
+        .select({
+          id: examQuestions.id,
+          chapterId: examQuestions.chapterId,
+          orderIndex: examQuestions.orderIndex,
+          slug: examQuestions.slug,
+          promptMarkdown: examQuestions.promptMarkdown,
+          mediaJson: examQuestions.mediaJson,
+          workedSolutionMarkdown: examQuestions.workedSolutionMarkdown,
+        })
+        .from(examQuestions)
+        .where(eq(examQuestions.chapterId, chapter.id))
+        .orderBy(asc(examQuestions.orderIndex), asc(examQuestions.id)),
+      db
+        .select({
+          id: examQuestions.id,
+          chapterId: examQuestions.chapterId,
+          orderIndex: examQuestions.orderIndex,
+          slug: examQuestions.slug,
+          promptMarkdown: examQuestions.promptMarkdown,
+          mediaJson: examQuestions.mediaJson,
+          workedSolutionMarkdown: examQuestions.workedSolutionMarkdown,
+          originChapterNumber: carryoverQueue.originChapterNumber,
+        })
+        .from(carryoverQueue)
+        .innerJoin(
+          examQuestions,
+          eq(carryoverQueue.questionId, examQuestions.id)
         )
-      )
-      .orderBy(
-        asc(carryoverQueue.originChapterNumber),
-        asc(examQuestions.orderIndex),
-        asc(examQuestions.id)
-      )
-      .all();
+        .where(
+          and(
+            eq(carryoverQueue.status, "active"),
+            lt(carryoverQueue.originChapterNumber, chapterNumber)
+          )
+        )
+        .orderBy(
+          asc(carryoverQueue.originChapterNumber),
+          asc(examQuestions.orderIndex),
+          asc(examQuestions.id)
+        ),
+    ]);
 
     const chapterQuestions: ExamQuestionItem[] = chapterQuestionRows.map(
       (row) => ({

@@ -24,7 +24,7 @@ export async function POST(request: Request): Promise<Response> {
 
   const { questionId, userAnswer } = parsedBody.data;
 
-  const question = db
+  const [question] = await db
     .select({
       id: examQuestions.id,
       acceptedEmbedding: examQuestions.acceptedEmbedding,
@@ -34,7 +34,7 @@ export async function POST(request: Request): Promise<Response> {
     .from(examQuestions)
     .innerJoin(chapters, eq(examQuestions.chapterId, chapters.id))
     .where(eq(examQuestions.id, questionId))
-    .get();
+    .limit(1);
 
   if (!question) {
     return jsonError(`Exam question ${questionId} not found.`, 404);
@@ -63,15 +63,13 @@ export async function POST(request: Request): Promise<Response> {
   const { isCorrect, score } = gradeResult;
 
   try {
-    db.insert(examAttempts)
-      .values({
-        examChapterNumber: CUMULATIVE_EXAM_CHAPTER_SENTINEL,
-        questionId: question.id,
-        userAnswer,
-        similarityScore: score,
-        isCorrect: isCorrect ? 1 : 0,
-      })
-      .run();
+    await db.insert(examAttempts).values({
+      examChapterNumber: CUMULATIVE_EXAM_CHAPTER_SENTINEL,
+      questionId: question.id,
+      userAnswer,
+      similarityScore: score,
+      isCorrect,
+    });
   } catch (error) {
     console.error("POST /api/grade/cumulative DB insert failed", {
       error,

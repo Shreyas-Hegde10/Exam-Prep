@@ -20,23 +20,24 @@ export async function GET(): Promise<Response> {
   await ensureDynamicRequest();
 
   try {
-    const chapterRows = db
-      .select()
-      .from(chapters)
-      .orderBy(asc(chapters.chapterNumber))
-      .all();
-
-    const flashcardRows = db
-      .select({
-        chapterId: microconcepts.chapterId,
-        status: flashcardProgress.status,
-      })
-      .from(microconcepts)
-      .leftJoin(
-        flashcardProgress,
-        eq(flashcardProgress.microconceptId, microconcepts.id)
-      )
-      .all();
+    const [chapterRows, flashcardRows, examQuestionRows] = await Promise.all([
+      db.select().from(chapters).orderBy(asc(chapters.chapterNumber)),
+      db
+        .select({
+          chapterId: microconcepts.chapterId,
+          status: flashcardProgress.status,
+        })
+        .from(microconcepts)
+        .leftJoin(
+          flashcardProgress,
+          eq(flashcardProgress.microconceptId, microconcepts.id)
+        ),
+      db
+        .select({
+          chapterId: examQuestions.chapterId,
+        })
+        .from(examQuestions),
+    ]);
 
     const flashcardStats = new Map<
       number,
@@ -54,13 +55,6 @@ export async function GET(): Promise<Response> {
       flashcardStats.set(row.chapterId, current);
     }
 
-    const examQuestionRows = db
-      .select({
-        chapterId: examQuestions.chapterId,
-      })
-      .from(examQuestions)
-      .all();
-
     const examQuestionCounts = new Map<number, number>();
     for (const row of examQuestionRows) {
       examQuestionCounts.set(
@@ -69,26 +63,31 @@ export async function GET(): Promise<Response> {
       );
     }
 
-    const result: ChapterSummary[] = chapterRows.map((ch) => {
-      const fc = flashcardStats.get(ch.id) ?? { total: 0, mastered: 0 };
-      const totalExamQuestions = examQuestionCounts.get(ch.id) ?? 0;
+    const result: ChapterSummary[] = await Promise.all(
+      chapterRows.map(async (ch) => {
+        const fc = flashcardStats.get(ch.id) ?? { total: 0, mastered: 0 };
+        const totalExamQuestions = examQuestionCounts.get(ch.id) ?? 0;
 
-      let examScorePercent: number | null = null;
-      if (ch.examCompleted === 1) {
-        const latestAttempts = getLatestExamAttemptsForChapter(ch.chapterNumber);
-        if (latestAttempts.length > 0) {
-          examScorePercent = buildExamScoreBreakdown(latestAttempts).scorePercent;
+        let examScorePercent: number | null = null;
+        if (ch.examCompleted) {
+          const latestAttempts = await getLatestExamAttemptsForChapter(
+            ch.chapterNumber
+          );
+          if (latestAttempts.length > 0) {
+            examScorePercent =
+              buildExamScoreBreakdown(latestAttempts).scorePercent;
+          }
         }
-      }
 
-      return {
-        ...toChapterMeta(ch),
-        totalFlashcards: fc.total,
-        masteredFlashcards: fc.mastered,
-        totalExamQuestions,
-        examScorePercent,
-      };
-    });
+        return {
+          ...toChapterMeta(ch),
+          totalFlashcards: fc.total,
+          masteredFlashcards: fc.mastered,
+          totalExamQuestions,
+          examScorePercent,
+        };
+      })
+    );
 
     const payload: ChaptersResponse = { chapters: result };
     return jsonNoStore(payload);

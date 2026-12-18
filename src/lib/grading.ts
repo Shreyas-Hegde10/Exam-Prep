@@ -2,10 +2,9 @@ import { desc, eq } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { connection } from "next/server";
 import { type z } from "zod";
-import { db } from "@/db";
+import { db, type DbExecutor } from "@/db";
 import { chapters, examAttempts, examQuestions } from "@/db/schema";
 import {
-  bufferToFloat32,
   cosineSimilarity,
   EmbeddingServiceError,
   getEmbedding,
@@ -188,30 +187,26 @@ export function getExamThreshold(): number {
 }
 
 /**
- * Grades a user's free-response answer against a precomputed accepted embedding.
+ * Grades a user's free-response answer against a precomputed pgvector embedding.
  * Blank answers return score = 0 and isCorrect = false without calling Gemini.
  */
 export async function gradeAgainstEmbedding(
   userAnswer: string,
-  acceptedEmbedding: Buffer | Uint8Array | null,
+  acceptedEmbedding: number[] | Float32Array | null,
   threshold: number
 ): Promise<{ isCorrect: boolean; score: number }> {
   if (isBlankAnswer(userAnswer)) {
     return { isCorrect: false, score: 0 };
   }
 
-  if (!acceptedEmbedding || acceptedEmbedding.byteLength === 0) {
+  if (!acceptedEmbedding || acceptedEmbedding.length === 0) {
     throw new MissingReferenceEmbeddingError(
       "Missing precomputed accepted_embedding in database. Run db:seed first."
     );
   }
 
-  const [userVec, acceptedVec] = [
-    await getEmbedding(userAnswer),
-    bufferToFloat32(acceptedEmbedding),
-  ];
-
-  const score = cosineSimilarity(userVec, acceptedVec);
+  const userVec = await getEmbedding(userAnswer);
+  const score = cosineSimilarity(userVec, acceptedEmbedding);
   return {
     isCorrect: score >= threshold,
     score,
@@ -243,11 +238,11 @@ export interface LatestExamAttemptSummary {
 /**
  * Deduplicates exam_attempts for a chapter exam down to the latest attempt per questionId.
  */
-export function getLatestExamAttemptsForChapter(
+export async function getLatestExamAttemptsForChapter(
   examChapterNumber: number,
-  client: Pick<typeof db, "select"> = db
-): LatestExamAttemptSummary[] {
-  const rows = client
+  client: DbExecutor = db
+): Promise<LatestExamAttemptSummary[]> {
+  const rows = await client
     .select({
       id: examAttempts.id,
       questionId: examAttempts.questionId,
@@ -258,8 +253,7 @@ export function getLatestExamAttemptsForChapter(
     .innerJoin(examQuestions, eq(examAttempts.questionId, examQuestions.id))
     .innerJoin(chapters, eq(examQuestions.chapterId, chapters.id))
     .where(eq(examAttempts.examChapterNumber, examChapterNumber))
-    .orderBy(desc(examAttempts.id))
-    .all();
+    .orderBy(desc(examAttempts.id));
 
   const seenQuestions = new Set<number>();
   const latest: LatestExamAttemptSummary[] = [];
@@ -271,7 +265,7 @@ export function getLatestExamAttemptsForChapter(
     seenQuestions.add(row.questionId);
     latest.push({
       questionId: row.questionId,
-      isCorrect: row.isCorrect === 1,
+      isCorrect: row.isCorrect,
       originChapterNumber: row.originChapterNumber,
     });
   }
@@ -283,17 +277,17 @@ export function toChapterMeta(row: {
   id: number;
   chapterNumber: number;
   title: string;
-  isUnlocked: number;
-  flashcardsMastered: number;
-  examCompleted: number;
+  isUnlocked: boolean;
+  flashcardsMastered: boolean;
+  examCompleted: boolean;
 }): ChapterMeta {
   return {
     id: row.id,
     chapterNumber: row.chapterNumber,
     title: row.title,
-    isUnlocked: row.isUnlocked === 1,
-    flashcardsMastered: row.flashcardsMastered === 1,
-    examCompleted: row.examCompleted === 1,
+    isUnlocked: row.isUnlocked,
+    flashcardsMastered: row.flashcardsMastered,
+    examCompleted: row.examCompleted,
   };
 }
 

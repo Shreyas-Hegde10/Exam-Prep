@@ -33,17 +33,17 @@ export async function GET(
   }
 
   try {
-    const chapter = db
+    const [chapter] = await db
       .select()
       .from(chapters)
       .where(eq(chapters.chapterNumber, chapterNumber))
-      .get();
+      .limit(1);
 
     if (!chapter) {
       return jsonError(`Chapter ${chapterNumber} not found.`, 404);
     }
 
-    const rows = db
+    const rows = await db
       .select({
         id: microconcepts.id,
         chapterId: microconcepts.chapterId,
@@ -68,8 +68,7 @@ export async function GET(
         eq(flashcardProgress.microconceptId, microconcepts.id)
       )
       .where(eq(microconcepts.chapterId, chapter.id))
-      .orderBy(asc(microconcepts.orderIndex), asc(microconcepts.id))
-      .all();
+      .orderBy(asc(microconcepts.orderIndex), asc(microconcepts.id));
 
     let masteredCount = 0;
     let wrongCount = 0;

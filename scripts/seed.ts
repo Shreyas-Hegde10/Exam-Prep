@@ -257,11 +257,6 @@ function loadAndValidateSeeds(seedDir: string): {
   return { chapters: loadedChapters, exams: loadedExams };
 }
 
-function floatArrayToBuffer(values: number[]): Buffer {
-  const float32 = new Float32Array(values);
-  return Buffer.from(float32.buffer, float32.byteOffset, float32.byteLength);
-}
-
 function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
@@ -288,7 +283,7 @@ async function embedWithRetry(
   ai: GoogleGenAI,
   model: string,
   text: string
-): Promise<Buffer> {
+): Promise<number[]> {
   let lastError: unknown;
 
   for (let attempt = 0; attempt <= MAX_EMBED_RETRIES; attempt++) {
@@ -307,7 +302,7 @@ async function embedWithRetry(
         throw new Error("Gemini API returned an empty or invalid embedding vector.");
       }
 
-      return floatArrayToBuffer(values);
+      return values;
     } catch (error) {
       lastError = error;
       if (attempt < MAX_EMBED_RETRIES && isRetryableError(error)) {
@@ -354,8 +349,8 @@ async function buildEmbeddingsMap(
   chaptersData: ChapterSeed[],
   examsData: ExamSeed[],
   skipEmbeddings: boolean
-): Promise<Map<string, Buffer>> {
-  const embeddingsMap = new Map<string, Buffer>();
+): Promise<Map<string, number[]>> {
+  const embeddingsMap = new Map<string, number[]>();
   if (skipEmbeddings) {
     return embeddingsMap;
   }
@@ -430,7 +425,7 @@ async function main(): Promise<void> {
     skipEmbeddings
   );
 
-  const { db, sqlite, schema } = await import("../src/db");
+  const { db, sqlClient, schema } = await import("../src/db");
   const {
     chapters,
     microconcepts,
@@ -442,16 +437,16 @@ async function main(): Promise<void> {
   let examQuestionCount = 0;
 
   try {
-    db.transaction((tx) => {
+    await db.transaction(async (tx) => {
       const chapterIdByNumber = new Map<number, number>();
 
       for (const chapterData of chaptersData) {
-        const chapterRow = tx
+        const [chapterRow] = await tx
           .insert(chapters)
           .values({
             chapterNumber: chapterData.chapterNumber,
             title: chapterData.title,
-            isUnlocked: chapterData.chapterNumber === 1 ? 1 : 0,
+            isUnlocked: chapterData.chapterNumber === 1,
           })
           .onConflictDoUpdate({
             target: chapters.chapterNumber,
@@ -459,8 +454,7 @@ async function main(): Promise<void> {
               title: chapterData.title,
             },
           })
-          .returning({ id: chapters.id })
-          .get();
+          .returning({ id: chapters.id });
 
         chapterIdByNumber.set(chapterData.chapterNumber, chapterRow.id);
 
@@ -485,7 +479,7 @@ async function main(): Promise<void> {
               ...(embedding !== null ? { acceptedEmbedding: embedding } : {}),
             };
 
-            const mcRow = tx
+            const [mcRow] = await tx
               .insert(microconcepts)
               .values({
                 slug: mc.slug,
@@ -496,17 +490,16 @@ async function main(): Promise<void> {
                 target: microconcepts.slug,
                 set: sharedFields,
               })
-              .returning({ id: microconcepts.id })
-              .get();
+              .returning({ id: microconcepts.id });
 
-            tx.insert(flashcardProgress)
+            await tx
+              .insert(flashcardProgress)
               .values({
                 microconceptId: mcRow.id,
               })
               .onConflictDoNothing({
                 target: flashcardProgress.microconceptId,
-              })
-              .run();
+              });
 
             orderIndex += 1;
             microconceptCount += 1;
@@ -536,7 +529,8 @@ async function main(): Promise<void> {
             ...(embedding !== null ? { acceptedEmbedding: embedding } : {}),
           };
 
-          tx.insert(examQuestions)
+          await tx
+            .insert(examQuestions)
             .values({
               slug: question.slug,
               ...sharedFields,
@@ -545,8 +539,7 @@ async function main(): Promise<void> {
             .onConflictDoUpdate({
               target: examQuestions.slug,
               set: sharedFields,
-            })
-            .run();
+            });
 
           examQuestionCount += 1;
         }
@@ -557,9 +550,7 @@ async function main(): Promise<void> {
       `[seed] Done: ${chaptersData.length} chapters, ${microconceptCount} microconcepts, ${examQuestionCount} exam questions upserted (${skipEmbeddings ? "embeddings skipped" : `${embeddingsMap.size} embeddings stored`}).`
     );
   } finally {
-    if (sqlite.open) {
-      sqlite.close();
-    }
+    await sqlClient.end({ timeout: 5 });
   }
 }
 

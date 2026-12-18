@@ -143,9 +143,13 @@ export function bufferToFloat32(buf: Buffer | Uint8Array): Float32Array {
 
 /**
  * Computes cosine similarity between two embedding vectors in [-1, 1].
+ * Accepts both Float32Array and number[] (e.g., from pgvector).
  * Returns 0 if either vector has zero norm.
  */
-export function cosineSimilarity(a: Float32Array, b: Float32Array): number {
+export function cosineSimilarity(
+  a: ArrayLike<number>,
+  b: ArrayLike<number>
+): number {
   if (a.length !== b.length) {
     throw new Error(
       `Embedding dimension mismatch: expected ${b.length}, received ${a.length}.`

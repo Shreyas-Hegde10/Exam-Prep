@@ -23,7 +23,7 @@ export async function POST(request: Request): Promise<Response> {
 
   const { microconceptId, userAnswer } = parsedBody.data;
 
-  const microconcept = db
+  const [microconcept] = await db
     .select({
       id: microconcepts.id,
       chapterId: microconcepts.chapterId,
@@ -32,7 +32,7 @@ export async function POST(request: Request): Promise<Response> {
     })
     .from(microconcepts)
     .where(eq(microconcepts.id, microconceptId))
-    .get();
+    .limit(1);
 
   if (!microconcept) {
     return jsonError(`Microconcept ${microconceptId} not found.`, 404);
@@ -55,40 +55,38 @@ export async function POST(request: Request): Promise<Response> {
   const newStatus: FlashcardStatus = isCorrect ? "mastered" : "wrong";
 
   try {
-    const allMastered = db.transaction((tx) => {
-      const existing = tx
+    const allMastered = await db.transaction(async (tx) => {
+      const [existing] = await tx
         .select({
           id: flashcardProgress.id,
           attemptsCount: flashcardProgress.attemptsCount,
         })
         .from(flashcardProgress)
         .where(eq(flashcardProgress.microconceptId, microconcept.id))
-        .get();
+        .limit(1);
 
       if (existing) {
-        tx.update(flashcardProgress)
+        await tx
+          .update(flashcardProgress)
           .set({
             status: newStatus,
             attemptsCount: existing.attemptsCount + 1,
             lastUserAnswer: userAnswer,
             lastSimilarityScore: score,
-            updatedAt: sql`CURRENT_TIMESTAMP`,
+            updatedAt: sql`NOW()`,
           })
-          .where(eq(flashcardProgress.id, existing.id))
-          .run();
+          .where(eq(flashcardProgress.id, existing.id));
       } else {
-        tx.insert(flashcardProgress)
-          .values({
-            microconceptId: microconcept.id,
-            status: newStatus,
-            attemptsCount: 1,
-            lastUserAnswer: userAnswer,
-            lastSimilarityScore: score,
-          })
-          .run();
+        await tx.insert(flashcardProgress).values({
+          microconceptId: microconcept.id,
+          status: newStatus,
+          attemptsCount: 1,
+          lastUserAnswer: userAnswer,
+          lastSimilarityScore: score,
+        });
       }
 
-      const chapterCards = tx
+      const chapterCards = await tx
         .select({
           status: flashcardProgress.status,
         })
@@ -97,18 +95,17 @@ export async function POST(request: Request): Promise<Response> {
           flashcardProgress,
           eq(flashcardProgress.microconceptId, microconcepts.id)
         )
-        .where(eq(microconcepts.chapterId, microconcept.chapterId))
-        .all();
+        .where(eq(microconcepts.chapterId, microconcept.chapterId));
 
       const masteredAll =
         chapterCards.length > 0 &&
         chapterCards.every((card) => card.status === "mastered");
 
       if (masteredAll) {
-        tx.update(chapters)
-          .set({ flashcardsMastered: 1 })
-          .where(eq(chapters.id, microconcept.chapterId))
-          .run();
+        await tx
+          .update(chapters)
+          .set({ flashcardsMastered: true })
+          .where(eq(chapters.id, microconcept.chapterId));
       }
 
       return masteredAll;
