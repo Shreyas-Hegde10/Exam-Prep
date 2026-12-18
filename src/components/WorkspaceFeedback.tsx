@@ -154,7 +154,7 @@ export function WorkspaceStateCard({
   description,
   actionLabel,
   onAction,
-  secondaryHref = "/",
+  secondaryHref = "/courses/2ga3",
   secondaryLabel = "Back to Syllabus",
   tone = "default",
 }: WorkspaceStateCardProps) {

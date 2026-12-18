@@ -347,7 +347,7 @@ export default function CumulativeExamWorkspace() {
         <div className="mx-auto flex w-full max-w-4xl flex-col gap-3 px-4 py-4 sm:px-6">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <Link
-              href="/"
+              href="/courses/2ga3"
               className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-600 transition-colors hover:text-slate-950 focus:outline-none focus-visible:ring-2 focus-visible:ring-slate-900"
             >
               <ArrowLeft className="h-4 w-4" aria-hidden="true" />
@@ -536,7 +536,7 @@ export default function CumulativeExamWorkspace() {
 
             <div className="flex justify-end border-t border-slate-200 pt-4">
               <Link
-                href="/"
+                href="/courses/2ga3"
                 className="inline-flex items-center gap-2 text-sm font-medium text-slate-700 hover:text-slate-950"
               >
                 <ArrowLeft className="h-4 w-4" aria-hidden="true" />

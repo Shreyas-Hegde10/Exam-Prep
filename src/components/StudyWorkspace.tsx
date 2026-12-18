@@ -510,7 +510,7 @@ export default function StudyWorkspace() {
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex min-w-0 items-center gap-3">
               <Link
-                href="/"
+                href="/courses/2ga3"
                 className="inline-flex items-center gap-1.5 rounded-md border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-50 hover:text-slate-950 focus:outline-none focus-visible:ring-2 focus-visible:ring-slate-900"
               >
                 <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
@@ -601,7 +601,7 @@ export default function StudyWorkspace() {
                     </Link>
 
                     <Link
-                      href="/"
+                      href="/courses/2ga3"
                       className="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm font-medium text-slate-900 transition-colors hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-slate-900"
                     >
                       <ArrowLeft className="h-4 w-4" aria-hidden="true" />
