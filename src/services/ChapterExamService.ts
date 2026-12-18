@@ -1,0 +1,288 @@
+import type { DatabaseManager } from "@/db/DatabaseManager";
+import type {
+  CarryoverQueuedQuestion,
+  ExamCompleteResponse,
+  ExamWorkspaceResponse,
+  GradeExamRequest,
+  GradeExamResponse,
+} from "@/lib/types";
+import {
+  CarryoverItemModel,
+  ExamAttemptModel,
+  ExamScoreBreakdownModel,
+} from "@/models";
+import type { ChapterRepository, ExamRepository } from "@/repositories";
+import type { SemanticGrader } from "@/services/ai";
+
+/**
+ * Discriminated union result returned by `ChapterExamService.gradeExamQuestion()`.
+ */
+export type GradeExamServiceResult =
+  | { status: "ok"; data: GradeExamResponse }
+  | { status: "not_found"; message: string }
+  | { status: "invalid_question"; message: string };
+
+/**
+ * Manages chapter sample exams: assembling native chapter questions plus active
+ * carry-over questions in parallel, grading individual answers with async
+ * transactional spaced-repetition queue updates, and completing exams to unlock
+ * the next chapter.
+ */
+export class ChapterExamService {
+  private _dbManager: DatabaseManager;
+  private _chapterRepo: ChapterRepository;
+  private _examRepo: ExamRepository;
+  private _grader: SemanticGrader;
+
+  /**
+   * Initializes the service with its database manager, repositories, and semantic grader.
+   */
+  constructor(
+    dbManager: DatabaseManager,
+    chapterRepo: ChapterRepository,
+    examRepo: ExamRepository,
+    grader: SemanticGrader
+  ) {
+    this._dbManager = dbManager;
+    this._chapterRepo = chapterRepo;
+    this._examRepo = examRepo;
+    this._grader = grader;
+  }
+
+  public get dbManager(): DatabaseManager {
+    return this._dbManager;
+  }
+
+  public set dbManager(value: DatabaseManager) {
+    this._dbManager = value;
+  }
+
+  public get chapterRepo(): ChapterRepository {
+    return this._chapterRepo;
+  }
+
+  public set chapterRepo(value: ChapterRepository) {
+    this._chapterRepo = value;
+  }
+
+  public get examRepo(): ExamRepository {
+    return this._examRepo;
+  }
+
+  public set examRepo(value: ExamRepository) {
+    this._examRepo = value;
+  }
+
+  public get grader(): SemanticGrader {
+    return this._grader;
+  }
+
+  public set grader(value: SemanticGrader) {
+    this._grader = value;
+  }
+
+  /**
+   * Fetches the chapter, then loads native questions and active carry-over
+   * questions concurrently via `Promise.all(...)`, returning
+   * `ExamWorkspaceResponse` (or `null` if the chapter is not found).
+   */
+  public async getExamWorkspace(
+    chapterNumber: number
+  ): Promise<ExamWorkspaceResponse | null> {
+    const chapter = await this._chapterRepo.findByChapterNumber(chapterNumber);
+    if (!chapter) {
+      return null;
+    }
+
+    const [chapterQuestions, carryoverQuestions] = await Promise.all([
+      this._examRepo.findQuestionsByChapterId(chapter.id, chapterNumber),
+      this._examRepo.findActiveCarryoverBeforeChapter(chapterNumber),
+    ]);
+
+    const nativeItems = chapterQuestions.map((q) => q.toExamQuestionDTO());
+    const carryoverItems = carryoverQuestions.map((q) => q.toExamQuestionDTO());
+    const questions = [...nativeItems, ...carryoverItems];
+
+    return {
+      chapter: chapter.toMetaDTO(),
+      totalCount: questions.length,
+      chapterQuestionCount: nativeItems.length,
+      carryoverCount: carryoverItems.length,
+      questions,
+    };
+  }
+
+  /**
+   * Validates chapter and question ownership (`originChapterNumber <=
+   * examChapterNumber`), grades via `grader.gradeExam()`, and atomically
+   * inserts the `ExamAttemptModel` and updates `CarryoverItemModel`
+   * (`activate()` on wrong, `retire()` on right).
+   */
+  public async gradeExamQuestion(
+    request: GradeExamRequest
+  ): Promise<GradeExamServiceResult> {
+    const { examChapterNumber, questionId, userAnswer } = request;
+
+    const [examChapter, question] = await Promise.all([
+      this._chapterRepo.findByChapterNumber(examChapterNumber),
+      this._examRepo.findQuestionById(questionId),
+    ]);
+
+    if (!examChapter) {
+      return {
+        status: "not_found",
+        message: `Chapter ${examChapterNumber} not found.`,
+      };
+    }
+
+    if (!question) {
+      return {
+        status: "not_found",
+        message: `Exam question ${questionId} not found.`,
+      };
+    }
+
+    if (question.originChapterNumber > examChapterNumber) {
+      return {
+        status: "invalid_question",
+        message: `Question ${questionId} originates from Chapter ${question.originChapterNumber} and cannot be graded in Chapter ${examChapterNumber} exam.`,
+      };
+    }
+
+    const gradeResult = await this._grader.gradeExam(
+      userAnswer,
+      question.acceptedEmbedding,
+      question.workedSolutionMarkdown
+    );
+
+    const { queuedForNextChapter, retiredFromCarryover } =
+      await this._dbManager.runInTransaction(async (tx) => {
+        const attempt = new ExamAttemptModel({
+          examChapterNumber,
+          questionId: question.id,
+          userAnswer,
+          similarityScore: gradeResult.score,
+          isCorrect: gradeResult.isCorrect,
+          originChapterNumber: question.originChapterNumber,
+        });
+        await this._examRepo.insertAttempt(attempt, tx);
+
+        const existingCarryover = await this._examRepo.findCarryoverByQuestionId(
+          question.id,
+          tx
+        );
+
+        if (!gradeResult.isCorrect) {
+          const item =
+            existingCarryover ??
+            new CarryoverItemModel({
+              questionId: question.id,
+              originChapterNumber: question.originChapterNumber,
+              status: "active",
+            });
+          item.originChapterNumber = question.originChapterNumber;
+          item.activate();
+          await this._examRepo.saveCarryoverItem(item, tx);
+
+          return {
+            queuedForNextChapter: true,
+            retiredFromCarryover: false,
+          };
+        }
+
+        if (existingCarryover) {
+          const retired = existingCarryover.retire();
+          await this._examRepo.saveCarryoverItem(existingCarryover, tx);
+          return {
+            queuedForNextChapter: false,
+            retiredFromCarryover: retired,
+          };
+        }
+
+        return {
+          queuedForNextChapter: false,
+          retiredFromCarryover: false,
+        };
+      });
+
+    return {
+      status: "ok",
+      data: {
+        isCorrect: gradeResult.isCorrect,
+        score: gradeResult.score,
+        threshold: gradeResult.threshold,
+        workedSolutionMarkdown: gradeResult.workedSolutionMarkdown,
+        queuedForNextChapter,
+        retiredFromCarryover,
+      },
+    };
+  }
+
+  /**
+   * Transactionally computes overall, chapter, and carryover score
+   * breakdowns, marks the chapter exam completed, unlocks chapter
+   * `chapterNumber + 1` (if it exists), and returns active carryover items up
+   * to `chapterNumber`.
+   */
+  public async completeExam(
+    chapterNumber: number
+  ): Promise<ExamCompleteResponse | null> {
+    return this._dbManager.runInTransaction(async (tx) => {
+      const chapter = await this._chapterRepo.findByChapterNumber(
+        chapterNumber,
+        tx
+      );
+      if (!chapter) {
+        return null;
+      }
+
+      const latestAttempts = await this._examRepo.findLatestAttemptsForChapter(
+        chapterNumber,
+        tx
+      );
+
+      const overall = ExamScoreBreakdownModel.fromAttempts(latestAttempts);
+      const chapterBreakdown = ExamScoreBreakdownModel.fromAttempts(
+        latestAttempts.filter(
+          (attempt) => attempt.originChapterNumber === chapterNumber
+        )
+      );
+      const carryoverBreakdown = ExamScoreBreakdownModel.fromAttempts(
+        latestAttempts.filter((attempt) => attempt.isCarryoverAttempt())
+      );
+
+      await this._chapterRepo.markExamCompleted(chapter.id, tx);
+
+      const nextChapter = await this._chapterRepo.findByChapterNumber(
+        chapterNumber + 1,
+        tx
+      );
+
+      let unlockedChapterNumber: number | null = null;
+      let queuedForNextChapter: CarryoverQueuedQuestion[] = [];
+
+      if (nextChapter) {
+        await this._chapterRepo.unlockChapter(nextChapter.id, tx);
+        unlockedChapterNumber = nextChapter.chapterNumber;
+        queuedForNextChapter =
+          await this._examRepo.findActiveCarryoverUpToChapter(
+            chapterNumber,
+            tx
+          );
+      }
+
+      return {
+        chapterNumber,
+        unlockedChapterNumber,
+        examCompleted: true,
+        totalQuestions: overall.total,
+        correctCount: overall.correct,
+        incorrectCount: overall.incorrect,
+        scorePercent: overall.scorePercent,
+        chapterBreakdown: chapterBreakdown.toDTO(),
+        carryoverBreakdown: carryoverBreakdown.toDTO(),
+        queuedForNextChapter,
+      };
+    });
+  }
+}

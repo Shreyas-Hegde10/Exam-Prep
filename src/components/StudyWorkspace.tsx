@@ -19,79 +19,21 @@ import {
   GradingErrorBanner,
   WorkedSolutionPanel,
   WorkspaceStateCard,
-  parseChapterNumberParam,
-  readApiErrorMessage,
 } from "@/components/WorkspaceFeedback";
+import {
+  ApiHttpError,
+  MarkdownContentHelper,
+  StudyApiClient,
+  StudySessionController,
+} from "@/client";
 import type {
-  ChapterMeta,
   FlashcardItem,
   FlashcardStatus,
-  FlashcardWorkspaceMode,
   FlashcardWorkspaceResponse,
-  GradeFlashcardResponse,
 } from "@/lib/types";
 
-type StudyViewStep = "study" | "recall";
-
-interface BuiltQueue {
-  effectiveMode: FlashcardWorkspaceMode;
-  queue: FlashcardItem[];
-  initialIndex: number;
-}
-
-function buildStudyQueue(data: FlashcardWorkspaceResponse): BuiltQueue {
-  if (data.mode === "completed") {
-    return { effectiveMode: "completed", queue: [], initialIndex: 0 };
-  }
-
-  if (data.mode === "remediation") {
-    const wrongCards = data.microconcepts.filter((c) => c.status === "wrong");
-    if (wrongCards.length > 0) {
-      return {
-        effectiveMode: "remediation",
-        queue: wrongCards,
-        initialIndex: 0,
-      };
-    }
-    if (data.microconcepts.length > 0) {
-      return {
-        effectiveMode: "remediation",
-        queue: data.microconcepts,
-        initialIndex: 0,
-      };
-    }
-    return { effectiveMode: "completed", queue: [], initialIndex: 0 };
-  }
-
-  const firstUnseenIndex = data.microconcepts.findIndex(
-    (c) => c.status === "unseen"
-  );
-  if (firstUnseenIndex !== -1) {
-    return {
-      effectiveMode: "main",
-      queue: data.microconcepts,
-      initialIndex: firstUnseenIndex,
-    };
-  }
-
-  const wrongCards = data.microconcepts.filter((c) => c.status === "wrong");
-  if (wrongCards.length > 0) {
-    return {
-      effectiveMode: "remediation",
-      queue: wrongCards,
-      initialIndex: 0,
-    };
-  }
-
-  return { effectiveMode: "completed", queue: [], initialIndex: 0 };
-}
-
-function formatSimilarityLabel(score: number | null): string | null {
-  if (score === null) {
-    return null;
-  }
-  return `Last similarity: ${score.toFixed(2)} (${Math.round(score * 100)}%)`;
-}
+const apiClient = new StudyApiClient();
+const markdownHelper = new MarkdownContentHelper();
 
 const ATTEMPT_STATUS_STYLE: Record<
   Exclude<FlashcardStatus, "unseen">,
@@ -150,7 +92,8 @@ function CardAttemptStatusBanner({
 }) {
   const style = ATTEMPT_STATUS_STYLE[status];
   const Icon = status === "mastered" ? CheckCircle2 : XCircle;
-  const similarityLabel = formatSimilarityLabel(lastSimilarityScore);
+  const similarityLabel =
+    markdownHelper.formatSimilarityLabel(lastSimilarityScore);
 
   return (
     <div
@@ -210,7 +153,7 @@ function PreviousFlashcardButton({
 
 export default function StudyWorkspace() {
   const params = useParams<{ n: string }>();
-  const chapterNumber = parseChapterNumberParam(params?.n);
+  const chapterNumber = markdownHelper.parseChapterNumberParam(params?.n);
 
   const [loading, setLoading] = useState<boolean>(true);
   const [transitioningQueue, setTransitioningQueue] = useState<boolean>(false);
@@ -220,67 +163,49 @@ export default function StudyWorkspace() {
     canRetry: boolean;
   } | null>(null);
 
-  const [chapter, setChapter] = useState<ChapterMeta | null>(null);
+  const [session, setSession] = useState<StudySessionController>(
+    () => new StudySessionController()
+  );
   const [allMicroconcepts, setAllMicroconcepts] = useState<FlashcardItem[]>([]);
-  const [mode, setMode] = useState<FlashcardWorkspaceMode>("main");
-  const [queue, setQueue] = useState<FlashcardItem[]>([]);
   const [totalCount, setTotalCount] = useState<number>(0);
   const [masteredCount, setMasteredCount] = useState<number>(0);
 
-  const [currentIndex, setCurrentIndex] = useState<number>(0);
-  const [viewStep, setViewStep] = useState<StudyViewStep>("study");
   const [showFlashcardReview, setShowFlashcardReview] =
     useState<boolean>(false);
   const [showCompletedReview, setShowCompletedReview] =
     useState<boolean>(false);
 
-  const [answerText, setAnswerText] = useState<string>("");
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
   const [gradingError, setGradingError] = useState<string | null>(null);
-  const [gradeResult, setGradeResult] = useState<GradeFlashcardResponse | null>(
-    null
-  );
   const [showWorkedSolution, setShowWorkedSolution] = useState<boolean>(false);
 
   const loadedChapterRef = useRef<number | null>(null);
-  const modeRef = useRef<FlashcardWorkspaceMode>("main");
+  const modeRef = useRef<StudySessionController["mode"]>("main");
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
 
-  const syncStateForCard = useCallback(
-    (card: FlashcardItem | null, targetMode: FlashcardWorkspaceMode) => {
-      setViewStep(targetMode === "remediation" ? "recall" : "study");
-      setShowFlashcardReview(false);
-      setGradingError(null);
-      setGradeResult(null);
-      setShowWorkedSolution(false);
-      if (!card || card.status === "unseen") {
-        setAnswerText("");
-        return;
-      }
-      setAnswerText(
-        targetMode === "main" ? (card.lastUserAnswer ?? "") : ""
-      );
-    },
-    []
-  );
+  const {
+    chapter,
+    mode,
+    queue,
+    currentIndex,
+    step: viewStep,
+    answerText,
+    gradeResult,
+  } = session;
 
-  const applyWorkspaceData = useCallback(
-    (data: FlashcardWorkspaceResponse) => {
-      const built = buildStudyQueue(data);
-      const initialCard = built.queue[built.initialIndex] ?? null;
+  const applyWorkspaceData = useCallback((data: FlashcardWorkspaceResponse) => {
+    const nextSession = new StudySessionController();
+    nextSession.loadFromWorkspace(data);
 
-      setChapter(data.chapter);
-      setAllMicroconcepts(data.microconcepts);
-      setTotalCount(data.totalCount);
-      setMasteredCount(data.masteredCount);
-      modeRef.current = built.effectiveMode;
-      setMode(built.effectiveMode);
-      setQueue(built.queue);
-      setCurrentIndex(built.initialIndex);
-      syncStateForCard(initialCard, built.effectiveMode);
-    },
-    [syncStateForCard]
-  );
+    setAllMicroconcepts(data.microconcepts);
+    setTotalCount(data.totalCount);
+    setMasteredCount(data.masteredCount);
+    modeRef.current = nextSession.mode;
+    setSession(nextSession.clone());
+    setShowFlashcardReview(false);
+    setGradingError(null);
+    setShowWorkedSolution(false);
+  }, []);
 
   const fetchFlashcards = useCallback(
     async (
@@ -290,57 +215,17 @@ export default function StudyWorkspace() {
       const { signal } = options;
 
       try {
-        const response = await fetch(
-          `/api/chapters/${targetChapter}/flashcards`,
-          {
-            cache: "no-store",
-            signal,
-          }
+        const data = await apiClient.getChapterFlashcards(
+          targetChapter,
+          signal
         );
 
-        if (response.status === 403) {
-          const message = await readApiErrorMessage(
-            response,
-            `Chapter ${targetChapter} is locked.`
-          );
-          setLoadError({
-            title: `Chapter ${targetChapter} is Locked`,
-            message,
-            canRetry: false,
-          });
-          return;
-        }
-
-        if (response.status === 404) {
-          const message = await readApiErrorMessage(
-            response,
-            `Chapter ${targetChapter} was not found.`
-          );
-          setLoadError({
-            title: "Chapter Not Found",
-            message,
-            canRetry: false,
-          });
-          return;
-        }
-
-        if (!response.ok) {
-          const message = await readApiErrorMessage(
-            response,
-            "Failed to load chapter flashcards"
-          );
-          setLoadError({
-            title: "Unable to Load Flashcards",
-            message,
-            canRetry: true,
-          });
-          return;
-        }
-
-        const data = (await response.json()) as FlashcardWorkspaceResponse;
-
         if (!data.chapter.isUnlocked) {
-          setChapter(data.chapter);
+          setSession((prev) => {
+            const next = prev.clone();
+            next.chapter = data.chapter;
+            return next;
+          });
           setLoadError({
             title: `Chapter ${targetChapter} is Locked`,
             message: `Complete Chapter ${Math.max(1, targetChapter - 1)}'s sample exam to unlock Chapter ${targetChapter}.`,
@@ -354,6 +239,22 @@ export default function StudyWorkspace() {
         applyWorkspaceData(data);
       } catch (err) {
         if (err instanceof Error && err.name === "AbortError") {
+          return;
+        }
+        if (err instanceof ApiHttpError && err.status === 403) {
+          setLoadError({
+            title: `Chapter ${targetChapter} is Locked`,
+            message: err.message,
+            canRetry: false,
+          });
+          return;
+        }
+        if (err instanceof ApiHttpError && err.status === 404) {
+          setLoadError({
+            title: "Chapter Not Found",
+            message: err.message,
+            canRetry: false,
+          });
           return;
         }
         setLoadError({
@@ -411,7 +312,7 @@ export default function StudyWorkspace() {
     [chapterNumber, fetchFlashcards]
   );
 
-  const currentCard = queue[currentIndex] ?? null;
+  const currentCard = session.getCurrentCard();
 
   const handleGradeSubmit = useCallback(async () => {
     if (!currentCard || isSubmitting) {
@@ -422,28 +323,16 @@ export default function StudyWorkspace() {
     setGradingError(null);
 
     try {
-      const response = await fetch("/api/grade/flashcard", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          microconceptId: currentCard.id,
-          userAnswer: answerText,
-        }),
+      const result = await apiClient.gradeFlashcard({
+        microconceptId: currentCard.id,
+        userAnswer: answerText,
       });
 
-      if (!response.ok) {
-        const message = await readApiErrorMessage(
-          response,
-          "Unable to grade your answer"
-        );
-        setGradingError(message);
-        return;
-      }
-
-      const result = (await response.json()) as GradeFlashcardResponse;
-      setGradeResult(result);
+      setSession((prev) => {
+        const next = prev.clone();
+        next.applyGradeResult(result);
+        return next;
+      });
 
       if (result.status === "mastered" && currentCard.status !== "mastered") {
         setMasteredCount((prev) =>
@@ -456,27 +345,26 @@ export default function StudyWorkspace() {
         setMasteredCount((prev) => Math.max(0, prev - 1));
       }
 
-      const applyGradeToCard = (item: FlashcardItem): FlashcardItem => ({
-        ...item,
-        status: result.status,
-        attemptsCount: item.attemptsCount + 1,
-        lastUserAnswer: answerText,
-        lastSimilarityScore: result.score,
-        workedSolutionMarkdown:
-          result.workedSolutionMarkdown || item.workedSolutionMarkdown,
-      });
-
-      setQueue((prev) =>
-        prev.map((item, idx) =>
-          idx === currentIndex ? applyGradeToCard(item) : item
-        )
-      );
       setAllMicroconcepts((prev) =>
         prev.map((item) =>
-          item.id === currentCard.id ? applyGradeToCard(item) : item
+          item.id === currentCard.id
+            ? {
+                ...item,
+                status: result.status,
+                attemptsCount: item.attemptsCount + 1,
+                lastUserAnswer: answerText,
+                lastSimilarityScore: result.score,
+                workedSolutionMarkdown:
+                  result.workedSolutionMarkdown || item.workedSolutionMarkdown,
+              }
+            : item
         )
       );
     } catch (err) {
+      if (err instanceof ApiHttpError) {
+        setGradingError(err.message);
+        return;
+      }
       setGradingError(
         err instanceof Error
           ? `${err.message}. Your typed answer has been preserved.`
@@ -485,17 +373,25 @@ export default function StudyWorkspace() {
     } finally {
       setIsSubmitting(false);
     }
-  }, [answerText, currentCard, currentIndex, isSubmitting, totalCount]);
+  }, [answerText, currentCard, isSubmitting, totalCount]);
 
   const handleOpenRecall = useCallback(() => {
     setGradingError(null);
-    setGradeResult(null);
-    setViewStep("recall");
+    setSession((prev) => {
+      const next = prev.clone();
+      next.gradeResult = null;
+      next.step = "recall";
+      return next;
+    });
   }, []);
 
   const handleRetryQuestion = useCallback(() => {
-    setGradeResult(null);
     setGradingError(null);
+    setSession((prev) => {
+      const next = prev.clone();
+      next.gradeResult = null;
+      return next;
+    });
     if (typeof window !== "undefined") {
       window.requestAnimationFrame(() => {
         textareaRef.current?.focus();
@@ -508,11 +404,22 @@ export default function StudyWorkspace() {
       return;
     }
 
-    const prevIndex = currentIndex - 1;
-    const prevCard = queue[prevIndex] ?? null;
-    setCurrentIndex(prevIndex);
-    syncStateForCard(prevCard, mode);
-  }, [currentIndex, isSubmitting, mode, queue, syncStateForCard]);
+    const next = session.clone();
+    next.currentIndex = currentIndex - 1;
+    const prevCard = next.getCurrentCard();
+    next.step = next.mode === "remediation" ? "recall" : "study";
+    next.gradeResult = null;
+    next.answerText =
+      !prevCard || prevCard.status === "unseen"
+        ? ""
+        : next.mode === "main"
+          ? (prevCard.lastUserAnswer ?? "")
+          : "";
+    setSession(next);
+    setShowFlashcardReview(false);
+    setGradingError(null);
+    setShowWorkedSolution(false);
+  }, [currentIndex, isSubmitting, session]);
 
   const handleAdvance = useCallback(() => {
     if (chapterNumber === null || isSubmitting) {
@@ -520,10 +427,13 @@ export default function StudyWorkspace() {
     }
 
     if (currentIndex + 1 < queue.length) {
-      const nextIndex = currentIndex + 1;
-      const nextCard = queue[nextIndex] ?? null;
-      setCurrentIndex(nextIndex);
-      syncStateForCard(nextCard, mode);
+      const next = session.clone();
+      next.advance();
+      modeRef.current = next.mode;
+      setSession(next);
+      setShowFlashcardReview(false);
+      setGradingError(null);
+      setShowWorkedSolution(false);
       return;
     }
 
@@ -533,9 +443,8 @@ export default function StudyWorkspace() {
     currentIndex,
     handleReloadFlashcards,
     isSubmitting,
-    mode,
-    queue,
-    syncStateForCard,
+    queue.length,
+    session,
   ]);
 
   if (chapterNumber === null) {
@@ -927,7 +836,7 @@ export default function StudyWorkspace() {
                             : "Remediation pass — answer from memory or review the flashcard material if needed."}
                           {currentCard.lastSimilarityScore !== null && (
                             <span className="ml-1.5 font-mono tabular-nums">
-                              ({formatSimilarityLabel(currentCard.lastSimilarityScore)})
+                              ({markdownHelper.formatSimilarityLabel(currentCard.lastSimilarityScore)})
                             </span>
                           )}
                         </p>
@@ -987,9 +896,14 @@ export default function StudyWorkspace() {
                           </div>
                           <button
                             type="button"
-                            onClick={() =>
-                              setAnswerText(currentCard.lastUserAnswer ?? "")
-                            }
+                            onClick={() => {
+                              const prevAnswer = currentCard.lastUserAnswer ?? "";
+                              setSession((prev) => {
+                                const next = prev.clone();
+                                next.answerText = prevAnswer;
+                                return next;
+                              });
+                            }}
                             className="shrink-0 rounded border border-slate-300 bg-white px-2.5 py-1 text-xs font-medium text-slate-800 transition-colors hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-slate-900"
                           >
                             Load Previous Answer
@@ -1064,7 +978,13 @@ export default function StudyWorkspace() {
                     {mode === "main" && !gradeResult && !isSubmitting && (
                       <button
                         type="button"
-                        onClick={() => setViewStep("study")}
+                        onClick={() =>
+                          setSession((prev) => {
+                            const next = prev.clone();
+                            next.step = "study";
+                            return next;
+                          })
+                        }
                         className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-600 underline decoration-slate-300 underline-offset-4 hover:text-slate-950 focus:outline-none focus-visible:ring-2 focus-visible:ring-slate-900"
                       >
                         <RotateCcw className="h-3 w-3" aria-hidden="true" />
@@ -1089,7 +1009,14 @@ export default function StudyWorkspace() {
                     id="flashcard-answer"
                     rows={5}
                     value={answerText}
-                    onChange={(event) => setAnswerText(event.target.value)}
+                    onChange={(event) => {
+                      const value = event.target.value;
+                      setSession((prev) => {
+                        const next = prev.clone();
+                        next.answerText = value;
+                        return next;
+                      });
+                    }}
                     readOnly={gradeResult !== null}
                     placeholder="Write your explanation in your own words..."
                     className={[

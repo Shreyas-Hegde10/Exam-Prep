@@ -1,0 +1,437 @@
+import { and, asc, desc, eq, gte, lt, lte, sql } from "drizzle-orm";
+import type { DatabaseManager, DbExecutor } from "@/db/DatabaseManager";
+import {
+  carryoverQueue,
+  chapters,
+  examAttempts,
+  examQuestions,
+} from "@/db/schema";
+import type { CarryoverQueuedQuestion } from "@/lib/types";
+import {
+  CarryoverItemModel,
+  ExamAttemptModel,
+  ExamQuestionModel,
+  MediaItemModel,
+} from "@/models";
+
+/**
+ * Async PostgreSQL data access repository for `exam_questions`,
+ * `exam_attempts`, and `carryover_queue`. Encapsulates chapter exam queries,
+ * cumulative exam range queries, attempt deduplication, and carry-over queue
+ * persistence.
+ */
+export class ExamRepository {
+  private _dbManager: DatabaseManager;
+
+  /**
+   * Initializes the repository with an injected `DatabaseManager`.
+   */
+  constructor(dbManager: DatabaseManager) {
+    this._dbManager = dbManager;
+  }
+
+  public get dbManager(): DatabaseManager {
+    return this._dbManager;
+  }
+
+  public set dbManager(value: DatabaseManager) {
+    this._dbManager = value;
+  }
+
+  /**
+   * Fetches a single exam question joined with its origin chapter number and
+   * title (including `pgvector` `accepted_embedding`).
+   */
+  public async findQuestionById(
+    questionId: number,
+    tx?: DbExecutor
+  ): Promise<ExamQuestionModel | null> {
+    const client: DbExecutor = tx ?? this._dbManager.db;
+    const [row] = await client
+      .select({
+        id: examQuestions.id,
+        chapterId: examQuestions.chapterId,
+        orderIndex: examQuestions.orderIndex,
+        slug: examQuestions.slug,
+        promptMarkdown: examQuestions.promptMarkdown,
+        mediaJson: examQuestions.mediaJson,
+        acceptedAnswer: examQuestions.acceptedAnswer,
+        acceptedEmbedding: examQuestions.acceptedEmbedding,
+        workedSolutionMarkdown: examQuestions.workedSolutionMarkdown,
+        chapterNumber: chapters.chapterNumber,
+        chapterTitle: chapters.title,
+      })
+      .from(examQuestions)
+      .innerJoin(chapters, eq(examQuestions.chapterId, chapters.id))
+      .where(eq(examQuestions.id, questionId))
+      .limit(1);
+
+    if (!row) {
+      return null;
+    }
+
+    return new ExamQuestionModel({
+      id: row.id,
+      chapterId: row.chapterId,
+      orderIndex: row.orderIndex,
+      slug: row.slug,
+      promptMarkdown: row.promptMarkdown,
+      media: MediaItemModel.parseJsonList(row.mediaJson),
+      acceptedAnswer: row.acceptedAnswer,
+      acceptedEmbedding: row.acceptedEmbedding ?? null,
+      workedSolutionMarkdown: row.workedSolutionMarkdown,
+      originChapterNumber: row.chapterNumber,
+      isCarryover: false,
+      chapterTitle: row.chapterTitle,
+    });
+  }
+
+  /**
+   * Fetches all native exam questions for a chapter ordered by
+   * `order_index, id`.
+   */
+  public async findQuestionsByChapterId(
+    chapterId: number,
+    chapterNumber: number,
+    tx?: DbExecutor
+  ): Promise<ExamQuestionModel[]> {
+    const client: DbExecutor = tx ?? this._dbManager.db;
+    const rows = await client
+      .select({
+        id: examQuestions.id,
+        chapterId: examQuestions.chapterId,
+        orderIndex: examQuestions.orderIndex,
+        slug: examQuestions.slug,
+        promptMarkdown: examQuestions.promptMarkdown,
+        mediaJson: examQuestions.mediaJson,
+        acceptedAnswer: examQuestions.acceptedAnswer,
+        acceptedEmbedding: examQuestions.acceptedEmbedding,
+        workedSolutionMarkdown: examQuestions.workedSolutionMarkdown,
+      })
+      .from(examQuestions)
+      .where(eq(examQuestions.chapterId, chapterId))
+      .orderBy(asc(examQuestions.orderIndex), asc(examQuestions.id));
+
+    return rows.map(
+      (row) =>
+        new ExamQuestionModel({
+          id: row.id,
+          chapterId: row.chapterId,
+          orderIndex: row.orderIndex,
+          slug: row.slug,
+          promptMarkdown: row.promptMarkdown,
+          media: MediaItemModel.parseJsonList(row.mediaJson),
+          acceptedAnswer: row.acceptedAnswer,
+          acceptedEmbedding: row.acceptedEmbedding ?? null,
+          workedSolutionMarkdown: row.workedSolutionMarkdown,
+          originChapterNumber: chapterNumber,
+          isCarryover: false,
+        })
+    );
+  }
+
+  /**
+   * Fetches all exam questions across a chapter range (e.g., Chapters 1–5 for
+   * the cumulative exam), ordered by `chapter_number, order_index, id`.
+   */
+  public async findQuestionsInChapterRange(
+    minChapter: number,
+    maxChapter: number,
+    tx?: DbExecutor
+  ): Promise<ExamQuestionModel[]> {
+    const client: DbExecutor = tx ?? this._dbManager.db;
+    const rows = await client
+      .select({
+        id: examQuestions.id,
+        chapterId: examQuestions.chapterId,
+        orderIndex: examQuestions.orderIndex,
+        slug: examQuestions.slug,
+        promptMarkdown: examQuestions.promptMarkdown,
+        mediaJson: examQuestions.mediaJson,
+        acceptedAnswer: examQuestions.acceptedAnswer,
+        acceptedEmbedding: examQuestions.acceptedEmbedding,
+        workedSolutionMarkdown: examQuestions.workedSolutionMarkdown,
+        chapterNumber: chapters.chapterNumber,
+        chapterTitle: chapters.title,
+      })
+      .from(examQuestions)
+      .innerJoin(chapters, eq(examQuestions.chapterId, chapters.id))
+      .where(
+        and(
+          gte(chapters.chapterNumber, minChapter),
+          lte(chapters.chapterNumber, maxChapter)
+        )
+      )
+      .orderBy(
+        asc(chapters.chapterNumber),
+        asc(examQuestions.orderIndex),
+        asc(examQuestions.id)
+      );
+
+    return rows.map(
+      (row) =>
+        new ExamQuestionModel({
+          id: row.id,
+          chapterId: row.chapterId,
+          orderIndex: row.orderIndex,
+          slug: row.slug,
+          promptMarkdown: row.promptMarkdown,
+          media: MediaItemModel.parseJsonList(row.mediaJson),
+          acceptedAnswer: row.acceptedAnswer,
+          acceptedEmbedding: row.acceptedEmbedding ?? null,
+          workedSolutionMarkdown: row.workedSolutionMarkdown,
+          originChapterNumber: row.chapterNumber,
+          isCarryover: false,
+          chapterTitle: row.chapterTitle,
+        })
+    );
+  }
+
+  /**
+   * Returns total exam question counts per `chapterId`.
+   */
+  public async countQuestionsByChapter(
+    tx?: DbExecutor
+  ): Promise<Map<number, number>> {
+    const client: DbExecutor = tx ?? this._dbManager.db;
+    const rows = await client
+      .select({
+        chapterId: examQuestions.chapterId,
+      })
+      .from(examQuestions);
+
+    const counts = new Map<number, number>();
+    for (const row of rows) {
+      counts.set(row.chapterId, (counts.get(row.chapterId) ?? 0) + 1);
+    }
+
+    return counts;
+  }
+
+  /**
+   * Inserts a row into `exam_attempts` reading the model's getters.
+   */
+  public async insertAttempt(
+    attempt: ExamAttemptModel,
+    tx?: DbExecutor
+  ): Promise<void> {
+    const client: DbExecutor = tx ?? this._dbManager.db;
+    await client.insert(examAttempts).values({
+      examChapterNumber: attempt.examChapterNumber,
+      questionId: attempt.questionId,
+      userAnswer: attempt.userAnswer,
+      similarityScore: attempt.similarityScore,
+      isCorrect: attempt.isCorrect,
+    });
+  }
+
+  /**
+   * Queries `exam_attempts` for a chapter exam ordered newest-first and
+   * deduplicates to the latest attempt per `questionId`.
+   */
+  public async findLatestAttemptsForChapter(
+    examChapterNumber: number,
+    tx?: DbExecutor
+  ): Promise<ExamAttemptModel[]> {
+    const client: DbExecutor = tx ?? this._dbManager.db;
+    const rows = await client
+      .select({
+        id: examAttempts.id,
+        examChapterNumber: examAttempts.examChapterNumber,
+        questionId: examAttempts.questionId,
+        userAnswer: examAttempts.userAnswer,
+        similarityScore: examAttempts.similarityScore,
+        isCorrect: examAttempts.isCorrect,
+        createdAt: examAttempts.createdAt,
+        originChapterNumber: chapters.chapterNumber,
+      })
+      .from(examAttempts)
+      .innerJoin(examQuestions, eq(examAttempts.questionId, examQuestions.id))
+      .innerJoin(chapters, eq(examQuestions.chapterId, chapters.id))
+      .where(eq(examAttempts.examChapterNumber, examChapterNumber))
+      .orderBy(desc(examAttempts.id));
+
+    const seen = new Set<number>();
+    const latest: ExamAttemptModel[] = [];
+    for (const row of rows) {
+      if (seen.has(row.questionId)) {
+        continue;
+      }
+      seen.add(row.questionId);
+      latest.push(
+        new ExamAttemptModel({
+          id: row.id,
+          examChapterNumber: row.examChapterNumber,
+          questionId: row.questionId,
+          userAnswer: row.userAnswer,
+          similarityScore: row.similarityScore,
+          isCorrect: row.isCorrect,
+          originChapterNumber: row.originChapterNumber,
+          createdAt: row.createdAt ?? null,
+        })
+      );
+    }
+
+    return latest;
+  }
+
+  /**
+   * Returns active carry-over questions with `origin_chapter_number <
+   * chapterNumber` for exam delivery.
+   */
+  public async findActiveCarryoverBeforeChapter(
+    chapterNumber: number,
+    tx?: DbExecutor
+  ): Promise<ExamQuestionModel[]> {
+    const client: DbExecutor = tx ?? this._dbManager.db;
+    const rows = await client
+      .select({
+        id: examQuestions.id,
+        chapterId: examQuestions.chapterId,
+        orderIndex: examQuestions.orderIndex,
+        slug: examQuestions.slug,
+        promptMarkdown: examQuestions.promptMarkdown,
+        mediaJson: examQuestions.mediaJson,
+        acceptedAnswer: examQuestions.acceptedAnswer,
+        acceptedEmbedding: examQuestions.acceptedEmbedding,
+        workedSolutionMarkdown: examQuestions.workedSolutionMarkdown,
+        originChapterNumber: carryoverQueue.originChapterNumber,
+      })
+      .from(carryoverQueue)
+      .innerJoin(examQuestions, eq(carryoverQueue.questionId, examQuestions.id))
+      .where(
+        and(
+          eq(carryoverQueue.status, "active"),
+          lt(carryoverQueue.originChapterNumber, chapterNumber)
+        )
+      )
+      .orderBy(
+        asc(carryoverQueue.originChapterNumber),
+        asc(examQuestions.orderIndex),
+        asc(examQuestions.id)
+      );
+
+    return rows.map(
+      (row) =>
+        new ExamQuestionModel({
+          id: row.id,
+          chapterId: row.chapterId,
+          orderIndex: row.orderIndex,
+          slug: row.slug,
+          promptMarkdown: row.promptMarkdown,
+          media: MediaItemModel.parseJsonList(row.mediaJson),
+          acceptedAnswer: row.acceptedAnswer,
+          acceptedEmbedding: row.acceptedEmbedding ?? null,
+          workedSolutionMarkdown: row.workedSolutionMarkdown,
+          originChapterNumber: row.originChapterNumber,
+          isCarryover: true,
+        })
+    );
+  }
+
+  /**
+   * Returns active carry-over questions with `origin_chapter_number <=
+   * chapterNumber` queued for the next chapter.
+   */
+  public async findActiveCarryoverUpToChapter(
+    chapterNumber: number,
+    tx?: DbExecutor
+  ): Promise<CarryoverQueuedQuestion[]> {
+    const client: DbExecutor = tx ?? this._dbManager.db;
+    const rows = await client
+      .select({
+        questionId: examQuestions.id,
+        slug: examQuestions.slug,
+        promptMarkdown: examQuestions.promptMarkdown,
+        originChapterNumber: carryoverQueue.originChapterNumber,
+      })
+      .from(carryoverQueue)
+      .innerJoin(examQuestions, eq(carryoverQueue.questionId, examQuestions.id))
+      .where(
+        and(
+          eq(carryoverQueue.status, "active"),
+          lte(carryoverQueue.originChapterNumber, chapterNumber)
+        )
+      )
+      .orderBy(
+        asc(carryoverQueue.originChapterNumber),
+        asc(examQuestions.orderIndex),
+        asc(examQuestions.id)
+      );
+
+    return rows.map((row) => {
+      const item = new CarryoverItemModel({
+        questionId: row.questionId,
+        originChapterNumber: row.originChapterNumber,
+        status: "active",
+      });
+      return {
+        questionId: row.questionId,
+        slug: row.slug,
+        promptMarkdown: row.promptMarkdown,
+        originChapterNumber: row.originChapterNumber,
+        carryoverBadgeText: item.formatBadgeText(),
+      };
+    });
+  }
+
+  /**
+   * Looks up an existing carry-over record for a question.
+   */
+  public async findCarryoverByQuestionId(
+    questionId: number,
+    tx?: DbExecutor
+  ): Promise<CarryoverItemModel | null> {
+    const client: DbExecutor = tx ?? this._dbManager.db;
+    const [row] = await client
+      .select({
+        id: carryoverQueue.id,
+        questionId: carryoverQueue.questionId,
+        originChapterNumber: carryoverQueue.originChapterNumber,
+        status: carryoverQueue.status,
+        updatedAt: carryoverQueue.updatedAt,
+      })
+      .from(carryoverQueue)
+      .where(eq(carryoverQueue.questionId, questionId))
+      .limit(1);
+
+    if (!row) {
+      return null;
+    }
+
+    return new CarryoverItemModel({
+      id: row.id,
+      questionId: row.questionId,
+      originChapterNumber: row.originChapterNumber,
+      status: row.status,
+      updatedAt: row.updatedAt ?? null,
+    });
+  }
+
+  /**
+   * Upserts a `carryover_queue` row (`updatedAt: sql\`NOW()\``) via
+   * `onConflictDoUpdate`.
+   */
+  public async saveCarryoverItem(
+    item: CarryoverItemModel,
+    tx?: DbExecutor
+  ): Promise<void> {
+    const client: DbExecutor = tx ?? this._dbManager.db;
+    await client
+      .insert(carryoverQueue)
+      .values({
+        questionId: item.questionId,
+        originChapterNumber: item.originChapterNumber,
+        status: item.status,
+        updatedAt: sql`NOW()`,
+      })
+      .onConflictDoUpdate({
+        target: carryoverQueue.questionId,
+        set: {
+          originChapterNumber: item.originChapterNumber,
+          status: item.status,
+          updatedAt: sql`NOW()`,
+        },
+      });
+  }
+}

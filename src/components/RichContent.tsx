@@ -1,13 +1,11 @@
 "use client";
 
 import React, {
-  isValidElement,
   useCallback,
   useEffect,
   useMemo,
   useRef,
   useState,
-  type ReactNode,
 } from "react";
 import ReactMarkdown, { type Components } from "react-markdown";
 import rehypeKatex, { type Options as RehypeKatexOptions } from "rehype-katex";
@@ -15,6 +13,9 @@ import remarkGfm from "remark-gfm";
 import remarkMath from "remark-math";
 import { X, ZoomIn } from "lucide-react";
 import "katex/dist/katex.min.css";
+import { MarkdownContentHelper } from "@/client";
+
+const markdownHelper = new MarkdownContentHelper();
 
 export interface MediaItem {
   src: string;
@@ -28,52 +29,11 @@ export interface RichContentProps {
   className?: string;
 }
 
-const LANGUAGE_LABELS: Record<string, string> = {
-  riscv: "RISC-V",
-  "risc-v": "RISC-V",
-  asm: "Assembly",
-  assembly: "Assembly",
-  s: "Assembly",
-  c: "C",
-  cpp: "C++",
-  "c++": "C++",
-  verilog: "Verilog",
-  systemverilog: "SystemVerilog",
-  sv: "SystemVerilog",
-  vhdl: "VHDL",
-  py: "Python",
-  python: "Python",
-  sh: "Shell",
-  bash: "Bash",
-  txt: "Text",
-  text: "Text",
-};
-
 const REMARK_PLUGINS = [remarkGfm, remarkMath];
 const KATEX_OPTIONS: RehypeKatexOptions = { strict: "ignore" };
 const REHYPE_PLUGINS: [[typeof rehypeKatex, RehypeKatexOptions]] = [
   [rehypeKatex, KATEX_OPTIONS],
 ];
-
-function extractCodeLanguage(children: ReactNode): string | null {
-  if (!isValidElement<{ className?: string }>(children)) {
-    return null;
-  }
-  const className = children.props?.className;
-  if (typeof className !== "string") {
-    return null;
-  }
-  const match = /\blanguage-([a-zA-Z0-9_+-]+)\b/.exec(className);
-  if (!match) {
-    return null;
-  }
-  const raw = match[1].toLowerCase();
-  return LANGUAGE_LABELS[raw] ?? match[1].toUpperCase();
-}
-
-function isExternalHref(href?: string): boolean {
-  return typeof href === "string" && /^https?:\/\//i.test(href);
-}
 
 interface MediaLightboxProps {
   item: MediaItem;
@@ -246,7 +206,7 @@ export function RichContent({
       },
       a: ({ node, href, className: elClass, ...rest }) => {
         void node;
-        const external = isExternalHref(href);
+        const external = markdownHelper.isExternalHref(href);
         return (
           <a
             href={href}
@@ -406,7 +366,7 @@ export function RichContent({
       },
       pre: ({ node, children, className: elClass, ...rest }) => {
         void node;
-        const languageLabel = extractCodeLanguage(children);
+        const languageLabel = markdownHelper.extractCodeLanguage(children);
         return (
           <div className="my-4 first:mt-0 last:mb-0 w-full max-w-full overflow-hidden rounded-lg border border-zinc-800 bg-zinc-950 text-zinc-100">
             {languageLabel && (

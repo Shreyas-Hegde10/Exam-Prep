@@ -11,6 +11,10 @@ import {
   RefreshCw,
 } from "lucide-react";
 import { RichContent } from "@/components/RichContent";
+import { MarkdownContentHelper, StudyApiClient } from "@/client";
+
+const markdownHelper = new MarkdownContentHelper();
+const apiClient = new StudyApiClient();
 
 /**
  * Parses a dynamic `[n]` route param into a valid positive integer chapter number.
@@ -18,15 +22,7 @@ import { RichContent } from "@/components/RichContent";
 export function parseChapterNumberParam(
   raw: string | string[] | undefined
 ): number | null {
-  const value = Array.isArray(raw) ? raw[0] : raw;
-  if (!value || !/^\d+$/.test(value)) {
-    return null;
-  }
-  const parsed = Number.parseInt(value, 10);
-  if (!Number.isSafeInteger(parsed) || parsed < 1) {
-    return null;
-  }
-  return parsed;
+  return markdownHelper.parseChapterNumberParam(raw);
 }
 
 /**
@@ -36,23 +32,7 @@ export async function readApiErrorMessage(
   response: Response,
   fallbackMessage: string
 ): Promise<string> {
-  try {
-    const body = (await response.json()) as { error?: string; message?: string };
-    if (typeof body?.error === "string" && body.error.trim()) {
-      return body.error;
-    }
-    if (typeof body?.message === "string" && body.message.trim()) {
-      return body.message;
-    }
-  } catch {
-    // Ignore non-JSON error responses
-  }
-
-  if (response.status === 503) {
-    return "Grading service is temporarily unavailable (503). Your typed answer has been preserved.";
-  }
-
-  return `${fallbackMessage} (HTTP ${response.status})`;
+  return apiClient.readApiErrorMessage(response, fallbackMessage);
 }
 
 interface GradingErrorBannerProps {

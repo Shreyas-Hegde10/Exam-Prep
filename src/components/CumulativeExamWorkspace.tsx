@@ -16,85 +16,65 @@ import {
   GradingErrorBanner,
   WorkedSolutionPanel,
   WorkspaceStateCard,
-  readApiErrorMessage,
 } from "@/components/WorkspaceFeedback";
+import {
+  ApiHttpError,
+  CumulativeExamController,
+  MarkdownContentHelper,
+  StudyApiClient,
+  type QuestionAttemptState,
+} from "@/client";
 import type {
   CumulativeExamMode,
   CumulativeExamQuestionItem,
-  CumulativeExamResponse,
-  GradeCumulativeResponse,
 } from "@/lib/types";
 
-interface QuestionAttemptState {
-  answerText: string;
-  gradeResult: GradeCumulativeResponse | null;
-  isRetrying: boolean;
-}
+const apiClient = new StudyApiClient();
+const markdownHelper = new MarkdownContentHelper();
 
-function shuffleArray<T>(items: T[]): T[] {
-  const copy = [...items];
-  for (let i = copy.length - 1; i > 0; i -= 1) {
-    const j = Math.floor(Math.random() * (i + 1));
-    const tmp = copy[i];
-    copy[i] = copy[j];
-    copy[j] = tmp;
-  }
-  return copy;
-}
-
-function extractQuestionHeading(promptMarkdown: string, fallbackSlug: string): string {
-  const firstLine = promptMarkdown.split("\n")[0]?.trim() ?? "";
-  const cleaned = firstLine.replace(/^\*\*|\*\*$/g, "").trim();
-  return cleaned || fallbackSlug;
-}
-
-async function fetchCumulativeExamData(
-  mode: CumulativeExamMode,
-  signal?: AbortSignal
-): Promise<CumulativeExamResponse> {
-  const response = await fetch(`/api/exam/cumulative?mode=${mode}`, {
-    cache: "no-store",
-    signal,
-  });
-
-  if (!response.ok) {
-    const message = await readApiErrorMessage(
-      response,
-      "Failed to load cumulative exam"
-    );
-    throw new Error(message);
-  }
-
-  return (await response.json()) as CumulativeExamResponse;
-}
+const EMPTY_ATTEMPT: QuestionAttemptState = {
+  answerText: "",
+  gradeResult: null,
+  isRetrying: false,
+};
 
 export default function CumulativeExamWorkspace() {
-  const [mode, setMode] = useState<CumulativeExamMode>("weighted");
+  const [session, setSession] = useState<CumulativeExamController>(
+    () => new CumulativeExamController("weighted")
+  );
   const [loading, setLoading] = useState<boolean>(true);
   const [loadError, setLoadError] = useState<string | null>(null);
-
-  const [questions, setQuestions] = useState<CumulativeExamQuestionItem[]>([]);
-  const [currentIndex, setCurrentIndex] = useState<number>(0);
-  const [attempts, setAttempts] = useState<Record<number, QuestionAttemptState>>(
-    {}
-  );
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
   const [gradingError, setGradingError] = useState<string | null>(null);
   const [showWorkedSolution, setShowWorkedSolution] = useState<boolean>(false);
-  const [showSummary, setShowSummary] = useState<boolean>(false);
-  const [isMissedOnlyPass, setIsMissedOnlyPass] = useState<boolean>(false);
 
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
 
+  const {
+    mode,
+    questions,
+    currentIndex,
+    attempts,
+    showSummary,
+    isMissedOnlyPass,
+  } = session;
+
   const resetSessionWithQuestions = useCallback(
-    (nextQuestions: CumulativeExamQuestionItem[], missedOnly = false) => {
-      setQuestions(nextQuestions);
-      setCurrentIndex(0);
-      setAttempts({});
+    (
+      nextQuestions: CumulativeExamQuestionItem[],
+      missedOnly = false,
+      targetMode?: CumulativeExamMode
+    ) => {
+      setSession((prev) => {
+        const next = prev.clone();
+        if (targetMode) {
+          next.mode = targetMode;
+        }
+        next.resetWithQuestions(nextQuestions, missedOnly);
+        return next;
+      });
       setGradingError(null);
       setShowWorkedSolution(false);
-      setShowSummary(false);
-      setIsMissedOnlyPass(missedOnly);
     },
     []
   );
@@ -102,10 +82,11 @@ export default function CumulativeExamWorkspace() {
   useEffect(() => {
     const controller = new AbortController();
 
-    fetchCumulativeExamData(mode, controller.signal)
+    apiClient
+      .getCumulativeExam(mode, controller.signal)
       .then((data) => {
         setLoadError(null);
-        resetSessionWithQuestions(data.questions, false);
+        resetSessionWithQuestions(data.questions, false, mode);
         setLoading(false);
       })
       .catch((err: unknown) => {
@@ -133,9 +114,10 @@ export default function CumulativeExamWorkspace() {
       setLoading(true);
       setLoadError(null);
       if (nextMode === mode) {
-        fetchCumulativeExamData(nextMode)
+        apiClient
+          .getCumulativeExam(nextMode)
           .then((data) => {
-            resetSessionWithQuestions(data.questions, false);
+            resetSessionWithQuestions(data.questions, false, nextMode);
             setLoading(false);
           })
           .catch((err: unknown) => {
@@ -147,7 +129,11 @@ export default function CumulativeExamWorkspace() {
             setLoading(false);
           });
       } else {
-        setMode(nextMode);
+        setSession((prev) => {
+          const next = prev.clone();
+          next.mode = nextMode;
+          return next;
+        });
       }
     },
     [isMissedOnlyPass, mode, resetSessionWithQuestions]
@@ -157,17 +143,19 @@ export default function CumulativeExamWorkspace() {
     if (questions.length <= 1 || isSubmitting) {
       return;
     }
-    resetSessionWithQuestions(shuffleArray(questions), isMissedOnlyPass);
-  }, [isMissedOnlyPass, isSubmitting, questions, resetSessionWithQuestions]);
+    setSession((prev) => {
+      const next = prev.clone();
+      next.shuffleQuestions();
+      return next;
+    });
+    setGradingError(null);
+    setShowWorkedSolution(false);
+  }, [isSubmitting, questions.length]);
 
   const currentQuestion = questions[currentIndex] ?? null;
   const currentAttempt: QuestionAttemptState = currentQuestion
-    ? (attempts[currentQuestion.id] ?? {
-        answerText: "",
-        gradeResult: null,
-        isRetrying: false,
-      })
-    : { answerText: "", gradeResult: null, isRetrying: false };
+    ? (attempts.get(currentQuestion.id) ?? EMPTY_ATTEMPT)
+    : EMPTY_ATTEMPT;
 
   const isLockedAfterGrade =
     currentAttempt.gradeResult !== null && !currentAttempt.isRetrying;
@@ -177,19 +165,14 @@ export default function CumulativeExamWorkspace() {
       if (!currentQuestion) {
         return;
       }
-      setAttempts((prev) => {
-        const existing = prev[currentQuestion.id] ?? {
-          answerText: "",
-          gradeResult: null,
-          isRetrying: false,
-        };
-        return {
-          ...prev,
-          [currentQuestion.id]: {
-            ...existing,
-            answerText: value,
-          },
-        };
+      setSession((prev) => {
+        const next = prev.clone();
+        const existing = next.attempts.get(currentQuestion.id) ?? EMPTY_ATTEMPT;
+        next.attempts.set(currentQuestion.id, {
+          ...existing,
+          answerText: value,
+        });
+        return next;
       });
     },
     [currentQuestion]
@@ -204,34 +187,20 @@ export default function CumulativeExamWorkspace() {
     setGradingError(null);
 
     try {
-      const response = await fetch("/api/grade/cumulative", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          questionId: currentQuestion.id,
-          userAnswer: currentAttempt.answerText,
-        }),
+      const result = await apiClient.gradeCumulativeQuestion({
+        questionId: currentQuestion.id,
+        userAnswer: currentAttempt.answerText,
       });
-
-      if (!response.ok) {
-        const message = await readApiErrorMessage(
-          response,
-          "Unable to grade your answer"
-        );
-        setGradingError(message);
+      setSession((prev) => {
+        const next = prev.clone();
+        next.recordAttempt(currentQuestion.id, currentAttempt.answerText, result);
+        return next;
+      });
+    } catch (err) {
+      if (err instanceof ApiHttpError) {
+        setGradingError(err.message);
         return;
       }
-
-      const result = (await response.json()) as GradeCumulativeResponse;
-      setAttempts((prev) => ({
-        ...prev,
-        [currentQuestion.id]: {
-          answerText: currentAttempt.answerText,
-          gradeResult: result,
-          isRetrying: false,
-        },
-      }));
-    } catch (err) {
       setGradingError(
         err instanceof Error
           ? `${err.message}. Your typed answer has been preserved.`
@@ -247,18 +216,17 @@ export default function CumulativeExamWorkspace() {
       return;
     }
     setGradingError(null);
-    setAttempts((prev) => {
-      const existing = prev[currentQuestion.id];
+    setSession((prev) => {
+      const existing = prev.attempts.get(currentQuestion.id);
       if (!existing) {
         return prev;
       }
-      return {
-        ...prev,
-        [currentQuestion.id]: {
-          ...existing,
-          isRetrying: true,
-        },
-      };
+      const next = prev.clone();
+      next.attempts.set(currentQuestion.id, {
+        ...existing,
+        isRetrying: true,
+      });
+      return next;
     });
     requestAnimationFrame(() => {
       textareaRef.current?.focus();
@@ -270,12 +238,24 @@ export default function CumulativeExamWorkspace() {
       if (nextIndex < 0 || nextIndex >= questions.length || isSubmitting) {
         return;
       }
-      setCurrentIndex(nextIndex);
+      setSession((prev) => {
+        const next = prev.clone();
+        next.currentIndex = nextIndex;
+        return next;
+      });
       setGradingError(null);
       setShowWorkedSolution(false);
     },
     [isSubmitting, questions.length]
   );
+
+  const handleShowSummary = useCallback(() => {
+    setSession((prev) => {
+      const next = prev.clone();
+      next.showSummary = true;
+      return next;
+    });
+  }, []);
 
   const stats = useMemo(() => {
     let gradedCount = 0;
@@ -295,7 +275,7 @@ export default function CumulativeExamWorkspace() {
       };
       entry.total += 1;
 
-      const att = attempts[q.id];
+      const att = attempts.get(q.id);
       if (att?.gradeResult) {
         gradedCount += 1;
         if (att.gradeResult.isCorrect) {
@@ -539,7 +519,10 @@ export default function CumulativeExamWorkspace() {
                       className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 px-3.5 py-2.5 text-sm"
                     >
                       <span className="font-medium text-slate-900">
-                        {extractQuestionHeading(q.promptMarkdown, q.slug)}
+                        {markdownHelper.extractQuestionHeading(
+                          q.promptMarkdown,
+                          q.slug
+                        )}
                       </span>
                       <span className="rounded-md border border-slate-200 bg-slate-100 px-2 py-0.5 font-mono text-xs text-slate-700">
                         Chapter #{q.originChapterNumber} &middot;{" "}
@@ -710,7 +693,7 @@ export default function CumulativeExamWorkspace() {
                         ) : (
                           <button
                             type="button"
-                            onClick={() => setShowSummary(true)}
+                            onClick={handleShowSummary}
                             className="inline-flex items-center gap-2 rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-slate-800"
                           >
                             <ClipboardList
@@ -763,7 +746,7 @@ export default function CumulativeExamWorkspace() {
                     ) : (
                       <button
                         type="button"
-                        onClick={() => setShowSummary(true)}
+                        onClick={handleShowSummary}
                         disabled={isSubmitting}
                         className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm font-medium text-slate-800 transition-colors hover:bg-slate-50 disabled:opacity-45"
                       >

@@ -18,20 +18,20 @@ import {
   GradingErrorBanner,
   WorkedSolutionPanel,
   WorkspaceStateCard,
-  parseChapterNumberParam,
-  readApiErrorMessage,
 } from "@/components/WorkspaceFeedback";
-import type {
-  ChapterMeta,
-  ExamCompleteResponse,
-  ExamQuestionItem,
-  ExamWorkspaceResponse,
-  GradeExamResponse,
-} from "@/lib/types";
+import {
+  ApiHttpError,
+  ExamSessionController,
+  MarkdownContentHelper,
+  StudyApiClient,
+} from "@/client";
+
+const apiClient = new StudyApiClient();
+const markdownHelper = new MarkdownContentHelper();
 
 export default function ExamWorkspace() {
   const params = useParams<{ n: string }>();
-  const chapterNumber = parseChapterNumberParam(params?.n);
+  const chapterNumber = markdownHelper.parseChapterNumberParam(params?.n);
 
   const [loading, setLoading] = useState<boolean>(true);
   const [loadError, setLoadError] = useState<{
@@ -42,73 +42,47 @@ export default function ExamWorkspace() {
     studyLabel?: string;
   } | null>(null);
 
-  const [chapter, setChapter] = useState<ChapterMeta | null>(null);
-  const [questions, setQuestions] = useState<ExamQuestionItem[]>([]);
-  const [chapterQuestionCount, setChapterQuestionCount] = useState<number>(0);
-  const [carryoverCount, setCarryoverCount] = useState<number>(0);
-
-  const [currentIndex, setCurrentIndex] = useState<number>(0);
-  const [answerText, setAnswerText] = useState<string>("");
+  const [session, setSession] = useState<ExamSessionController>(
+    () => new ExamSessionController()
+  );
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
   const [gradingError, setGradingError] = useState<string | null>(null);
-  const [gradeResult, setGradeResult] = useState<GradeExamResponse | null>(null);
   const [showWorkedSolution, setShowWorkedSolution] = useState<boolean>(false);
 
   const [isCompleting, setIsCompleting] = useState<boolean>(false);
   const [completionError, setCompletionError] = useState<string | null>(null);
-  const [summary, setSummary] = useState<ExamCompleteResponse | null>(null);
 
   const loadedChapterRef = useRef<number | null>(null);
   const isCompletedRef = useRef<boolean>(false);
 
+  const {
+    chapter,
+    questions,
+    chapterQuestionCount,
+    carryoverCount,
+    currentIndex,
+    answerText,
+    gradeResult,
+    summary,
+  } = session;
+
   const fetchExam = useCallback(
     async (targetChapter: number, signal?: AbortSignal) => {
       try {
-        const response = await fetch(`/api/chapters/${targetChapter}/exam`, {
-          cache: "no-store",
-          signal,
-        });
+        const data = await apiClient.getChapterExam(targetChapter, signal);
+        const nextSession = new ExamSessionController();
+        const access = nextSession.loadFromWorkspace(data);
 
-        if (response.status === 404) {
-          const message = await readApiErrorMessage(
-            response,
-            `Chapter ${targetChapter} was not found.`
-          );
-          setLoadError({
-            title: "Chapter Not Found",
-            message,
-            canRetry: false,
-          });
-          return;
-        }
-
-        if (!response.ok) {
-          const message = await readApiErrorMessage(
-            response,
-            "Failed to load chapter exam"
-          );
-          setLoadError({
-            title: "Unable to Load Sample Exam",
-            message,
-            canRetry: true,
-          });
-          return;
-        }
-
-        const data = (await response.json()) as ExamWorkspaceResponse;
-
-        if (!data.chapter.isUnlocked) {
-          setChapter(data.chapter);
-          setLoadError({
-            title: `Chapter ${targetChapter} is Locked`,
-            message: `Complete Chapter ${Math.max(1, targetChapter - 1)}'s sample exam to unlock Chapter ${targetChapter}.`,
-            canRetry: false,
-          });
-          return;
-        }
-
-        if (!data.chapter.flashcardsMastered && !data.chapter.examCompleted) {
-          setChapter(data.chapter);
+        if (!access.allowed) {
+          setSession(nextSession.clone());
+          if (access.reason === "locked") {
+            setLoadError({
+              title: `Chapter ${targetChapter} is Locked`,
+              message: `Complete Chapter ${Math.max(1, targetChapter - 1)}'s sample exam to unlock Chapter ${targetChapter}.`,
+              canRetry: false,
+            });
+            return;
+          }
           setLoadError({
             title: "Flashcard Mastery Required",
             message: `Master all flashcards in Chapter ${targetChapter} before starting the Chapter ${targetChapter} Sample Exam.`,
@@ -122,19 +96,20 @@ export default function ExamWorkspace() {
         loadedChapterRef.current = targetChapter;
         isCompletedRef.current = false;
         setLoadError(null);
-        setSummary(null);
-        setChapter(data.chapter);
-        setQuestions(data.questions);
-        setChapterQuestionCount(data.chapterQuestionCount);
-        setCarryoverCount(data.carryoverCount);
-        setCurrentIndex(0);
-        setAnswerText("");
+        setSession(nextSession.clone());
         setGradingError(null);
-        setGradeResult(null);
         setShowWorkedSolution(false);
         setCompletionError(null);
       } catch (err) {
         if (err instanceof Error && err.name === "AbortError") {
+          return;
+        }
+        if (err instanceof ApiHttpError && err.status === 404) {
+          setLoadError({
+            title: "Chapter Not Found",
+            message: err.message,
+            canRetry: false,
+          });
           return;
         }
         setLoadError({
@@ -181,12 +156,16 @@ export default function ExamWorkspace() {
     }
     setLoading(true);
     setLoadError(null);
-    setSummary(null);
+    setSession((prev) => {
+      const next = prev.clone();
+      next.summary = null;
+      return next;
+    });
     isCompletedRef.current = false;
     void fetchExam(chapterNumber);
   }, [chapterNumber, fetchExam]);
 
-  const currentQuestion = questions[currentIndex] ?? null;
+  const currentQuestion = session.getCurrentQuestion();
 
   const handleSubmitAndGrade = useCallback(async () => {
     if (chapterNumber === null || !currentQuestion || isSubmitting) {
@@ -197,30 +176,21 @@ export default function ExamWorkspace() {
     setGradingError(null);
 
     try {
-      const response = await fetch("/api/grade/exam", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          examChapterNumber: chapterNumber,
-          questionId: currentQuestion.id,
-          userAnswer: answerText,
-        }),
+      const result = await apiClient.gradeExamQuestion({
+        examChapterNumber: chapterNumber,
+        questionId: currentQuestion.id,
+        userAnswer: answerText,
       });
-
-      if (!response.ok) {
-        const message = await readApiErrorMessage(
-          response,
-          "Unable to grade exam answer"
-        );
-        setGradingError(message);
+      setSession((prev) => {
+        const next = prev.clone();
+        next.gradeResult = result;
+        return next;
+      });
+    } catch (err) {
+      if (err instanceof ApiHttpError) {
+        setGradingError(err.message);
         return;
       }
-
-      const result = (await response.json()) as GradeExamResponse;
-      setGradeResult(result);
-    } catch (err) {
       setGradingError(
         err instanceof Error
           ? `${err.message}. Your typed answer has been preserved.`
@@ -240,22 +210,13 @@ export default function ExamWorkspace() {
     setCompletionError(null);
 
     try {
-      const response = await fetch(`/api/chapters/${chapterNumber}/exam/complete`, {
-        method: "POST",
-      });
-
-      if (!response.ok) {
-        const message = await readApiErrorMessage(
-          response,
-          "Unable to finalize exam summary"
-        );
-        setCompletionError(message);
-        return;
-      }
-
-      const result = (await response.json()) as ExamCompleteResponse;
+      const result = await apiClient.completeChapterExam(chapterNumber);
       isCompletedRef.current = true;
-      setSummary(result);
+      setSession((prev) => {
+        const next = prev.clone();
+        next.summary = result;
+        return next;
+      });
     } catch (err) {
       setCompletionError(
         err instanceof Error
@@ -268,18 +229,17 @@ export default function ExamWorkspace() {
   }, [chapterNumber, isCompleting]);
 
   const handleContinue = useCallback(() => {
-    if (currentIndex + 1 < questions.length) {
-      setCurrentIndex((prev) => prev + 1);
-      setAnswerText("");
+    const next = session.clone();
+    if (next.advance()) {
+      setSession(next);
       setGradingError(null);
-      setGradeResult(null);
       setShowWorkedSolution(false);
       setCompletionError(null);
       return;
     }
 
     void handleCompleteExam();
-  }, [currentIndex, handleCompleteExam, questions.length]);
+  }, [handleCompleteExam, session]);
 
   if (chapterNumber === null) {
     return (
@@ -545,7 +505,14 @@ export default function ExamWorkspace() {
                   id="exam-answer"
                   rows={6}
                   value={answerText}
-                  onChange={(event) => setAnswerText(event.target.value)}
+                  onChange={(event) => {
+                    const value = event.target.value;
+                    setSession((prev) => {
+                      const next = prev.clone();
+                      next.answerText = value;
+                      return next;
+                    });
+                  }}
                   readOnly={gradeResult !== null}
                   placeholder="Write your complete technical response..."
                   className={[
@@ -685,7 +652,7 @@ export default function ExamWorkspace() {
                       className="inline-flex shrink-0 items-center justify-center gap-2 rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-60 focus:outline-none focus-visible:ring-2 focus-visible:ring-slate-900 focus-visible:ring-offset-2"
                     >
                       <span>
-                        {currentIndex + 1 < questions.length
+                        {!session.isLastQuestion()
                           ? "Next Question"
                           : isCompleting
                             ? "Finalizing Exam..."

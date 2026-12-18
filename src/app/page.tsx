@@ -11,57 +11,11 @@ import {
   Lock,
   RefreshCw,
 } from "lucide-react";
-import type { ChapterSummary, ChaptersResponse } from "@/lib/types";
+import type { ChapterSummary } from "@/lib/types";
+import { StudyApiClient } from "@/client";
+import { ChapterModel } from "@/models/ChapterModel";
 
-function getExamStatusDisplay(chapter: ChapterSummary): {
-  label: string;
-  toneClass: string;
-} {
-  if (chapter.examCompleted) {
-    const scoreText =
-      chapter.examScorePercent !== null ? `${chapter.examScorePercent}%` : "0%";
-    return {
-      label: `Completed - ${scoreText}`,
-      toneClass:
-        "border-emerald-200 bg-emerald-50 text-emerald-800",
-    };
-  }
-
-  if (chapter.flashcardsMastered) {
-    return {
-      label: "Ready",
-      toneClass: "border-sky-200 bg-sky-50 text-sky-900",
-    };
-  }
-
-  return {
-    label: "Locked",
-    toneClass: "border-slate-200 bg-slate-100 text-slate-600",
-  };
-}
-
-async function requestChapters(signal?: AbortSignal): Promise<ChapterSummary[]> {
-  const response = await fetch("/api/chapters", {
-    cache: "no-store",
-    signal,
-  });
-
-  if (!response.ok) {
-    let message = `Failed to load chapters (HTTP ${response.status}).`;
-    try {
-      const errBody = (await response.json()) as { error?: string };
-      if (errBody?.error) {
-        message = errBody.error;
-      }
-    } catch {
-      // Ignore non-JSON error body
-    }
-    throw new Error(message);
-  }
-
-  const data = (await response.json()) as ChaptersResponse;
-  return Array.isArray(data.chapters) ? data.chapters : [];
-}
+const apiClient = new StudyApiClient();
 
 export default function SyllabusPage() {
   const [chapters, setChapters] = useState<ChapterSummary[]>([]);
@@ -71,7 +25,8 @@ export default function SyllabusPage() {
   const handleRetry = useCallback(() => {
     setLoading(true);
     setError(null);
-    requestChapters()
+    apiClient
+      .getChapters()
       .then((data) => {
         setError(null);
         setChapters(data);
@@ -89,7 +44,8 @@ export default function SyllabusPage() {
 
   useEffect(() => {
     const controller = new AbortController();
-    requestChapters(controller.signal)
+    apiClient
+      .getChapters(controller.signal)
       .then((data) => {
         setError(null);
         setChapters(data);
@@ -274,7 +230,7 @@ export default function SyllabusPage() {
 
             <ol className="space-y-4">
             {chapters.map((chapter) => {
-              const examStatus = getExamStatusDisplay(chapter);
+              const examStatus = new ChapterModel(chapter).getExamStatusDisplay();
               const flashcardPercent =
                 chapter.totalFlashcards > 0
                   ? Math.round(

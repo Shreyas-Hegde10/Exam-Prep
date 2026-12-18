@@ -1,89 +1,30 @@
-import { eq } from "drizzle-orm";
-import { db } from "@/db";
-import { chapters, examAttempts, examQuestions } from "@/db/schema";
-import {
-  getExamThreshold,
-  gradeAgainstEmbedding,
-  handleGradingError,
-  jsonError,
-  jsonNoStore,
-  parseJsonBody,
-} from "@/lib/grading";
-import {
-  gradeCumulativeRequestSchema,
-  type GradeCumulativeResponse,
-} from "@/lib/types";
-
-const CUMULATIVE_EXAM_CHAPTER_SENTINEL = 0;
+import { gradeCumulativeRequestSchema } from "@/lib/types";
+import { ServiceContainer } from "@/services/ServiceContainer";
 
 export async function POST(request: Request): Promise<Response> {
-  const parsedBody = await parseJsonBody(request, gradeCumulativeRequestSchema);
-  if (!parsedBody.success) {
-    return parsedBody.response;
+  const { httpHelper, cumulativeExamService } = ServiceContainer.getInstance();
+
+  const parsed = await httpHelper.parseJsonBody(
+    request,
+    gradeCumulativeRequestSchema
+  );
+  if (!parsed.success) {
+    return parsed.response;
   }
-
-  const { questionId, userAnswer } = parsedBody.data;
-
-  const [question] = await db
-    .select({
-      id: examQuestions.id,
-      acceptedEmbedding: examQuestions.acceptedEmbedding,
-      workedSolutionMarkdown: examQuestions.workedSolutionMarkdown,
-      chapterNumber: chapters.chapterNumber,
-    })
-    .from(examQuestions)
-    .innerJoin(chapters, eq(examQuestions.chapterId, chapters.id))
-    .where(eq(examQuestions.id, questionId))
-    .limit(1);
-
-  if (!question) {
-    return jsonError(`Exam question ${questionId} not found.`, 404);
-  }
-
-  if (question.chapterNumber < 1 || question.chapterNumber > 5) {
-    return jsonError(
-      `Question ${questionId} is outside Chapters 1–5.`,
-      400
-    );
-  }
-
-  const threshold = getExamThreshold();
-  let gradeResult: { isCorrect: boolean; score: number };
 
   try {
-    gradeResult = await gradeAgainstEmbedding(
-      userAnswer,
-      question.acceptedEmbedding,
-      threshold
+    const result = await cumulativeExamService.gradeCumulativeQuestion(
+      parsed.data
     );
+    if (result.status === "not_found") {
+      return httpHelper.jsonError(result.message, 404);
+    }
+    if (result.status === "invalid_question") {
+      return httpHelper.jsonError(result.message, 400);
+    }
+
+    return httpHelper.jsonOk(result.data);
   } catch (error) {
-    return handleGradingError(error, "POST /api/grade/cumulative");
+    return httpHelper.handleGradingError(error, "POST /api/grade/cumulative");
   }
-
-  const { isCorrect, score } = gradeResult;
-
-  try {
-    await db.insert(examAttempts).values({
-      examChapterNumber: CUMULATIVE_EXAM_CHAPTER_SENTINEL,
-      questionId: question.id,
-      userAnswer,
-      similarityScore: score,
-      isCorrect,
-    });
-  } catch (error) {
-    console.error("POST /api/grade/cumulative DB insert failed", {
-      error,
-      questionId,
-    });
-    return jsonError("Failed to record cumulative exam attempt.", 500);
-  }
-
-  const payload: GradeCumulativeResponse = {
-    isCorrect,
-    score,
-    threshold,
-    workedSolutionMarkdown: question.workedSolutionMarkdown,
-  };
-
-  return jsonNoStore(payload);
 }

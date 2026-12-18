@@ -1,0 +1,174 @@
+import type { DatabaseManager } from "@/db/DatabaseManager";
+import type {
+  FlashcardWorkspaceMode,
+  FlashcardWorkspaceResponse,
+  GradeFlashcardRequest,
+  GradeFlashcardResponse,
+} from "@/lib/types";
+import type { ChapterRepository, MicroconceptRepository } from "@/repositories";
+import type { SemanticGrader } from "@/services/ai";
+
+/**
+ * Manages chapter flashcard study workspaces (determining `main`,
+ * `remediation`, or `completed` mode) and semantic flashcard grading with async
+ * transactional progress and chapter-mastery updates.
+ */
+export class FlashcardService {
+  private _dbManager: DatabaseManager;
+  private _chapterRepo: ChapterRepository;
+  private _microconceptRepo: MicroconceptRepository;
+  private _grader: SemanticGrader;
+
+  /**
+   * Initializes the service with its database manager, repositories, and semantic grader.
+   */
+  constructor(
+    dbManager: DatabaseManager,
+    chapterRepo: ChapterRepository,
+    microconceptRepo: MicroconceptRepository,
+    grader: SemanticGrader
+  ) {
+    this._dbManager = dbManager;
+    this._chapterRepo = chapterRepo;
+    this._microconceptRepo = microconceptRepo;
+    this._grader = grader;
+  }
+
+  public get dbManager(): DatabaseManager {
+    return this._dbManager;
+  }
+
+  public set dbManager(value: DatabaseManager) {
+    this._dbManager = value;
+  }
+
+  public get chapterRepo(): ChapterRepository {
+    return this._chapterRepo;
+  }
+
+  public set chapterRepo(value: ChapterRepository) {
+    this._chapterRepo = value;
+  }
+
+  public get microconceptRepo(): MicroconceptRepository {
+    return this._microconceptRepo;
+  }
+
+  public set microconceptRepo(value: MicroconceptRepository) {
+    this._microconceptRepo = value;
+  }
+
+  public get grader(): SemanticGrader {
+    return this._grader;
+  }
+
+  public set grader(value: SemanticGrader) {
+    this._grader = value;
+  }
+
+  /**
+   * Loads a chapter and its microconcepts, counts `mastered`/`wrong`/`unseen`,
+   * computes `FlashcardWorkspaceMode`, and returns `FlashcardWorkspaceResponse`
+   * (or `null` if the chapter is not found).
+   */
+  public async getWorkspace(
+    chapterNumber: number
+  ): Promise<FlashcardWorkspaceResponse | null> {
+    const chapter = await this._chapterRepo.findByChapterNumber(chapterNumber);
+    if (!chapter) {
+      return null;
+    }
+
+    const microconcepts =
+      await this._microconceptRepo.findWithProgressByChapterId(chapter.id);
+
+    let masteredCount = 0;
+    let wrongCount = 0;
+    let unseenCount = 0;
+
+    const items = microconcepts.map((card) => {
+      if (card.status === "mastered") {
+        masteredCount += 1;
+      } else if (card.status === "wrong") {
+        wrongCount += 1;
+      } else {
+        unseenCount += 1;
+      }
+      return card.toFlashcardItemDTO();
+    });
+
+    let mode: FlashcardWorkspaceMode;
+    if (unseenCount > 0) {
+      mode = "main";
+    } else if (wrongCount > 0) {
+      mode = "remediation";
+    } else {
+      mode = "completed";
+    }
+
+    return {
+      chapter: chapter.toMetaDTO(),
+      mode,
+      totalCount: items.length,
+      masteredCount,
+      wrongCount,
+      unseenCount,
+      microconcepts: items,
+    };
+  }
+
+  /**
+   * Loads the target `MicroconceptModel`, grades via `grader.gradeFlashcard()`,
+   * updates progress and checks chapter-wide mastery inside `runInTransaction`,
+   * and returns `GradeFlashcardResponse` (or `null` if not found).
+   */
+  public async gradeFlashcard(
+    request: GradeFlashcardRequest
+  ): Promise<GradeFlashcardResponse | null> {
+    const microconcept = await this._microconceptRepo.findById(
+      request.microconceptId
+    );
+    if (!microconcept) {
+      return null;
+    }
+
+    const gradeResult = await this._grader.gradeFlashcard(
+      request.userAnswer,
+      microconcept.acceptedEmbedding,
+      microconcept.workedSolutionMarkdown
+    );
+
+    const allMastered = await this._dbManager.runInTransaction(async (tx) => {
+      const current =
+        (await this._microconceptRepo.findById(microconcept.id, tx)) ??
+        microconcept;
+
+      current.recordAttempt(
+        request.userAnswer,
+        gradeResult.score,
+        gradeResult.isCorrect
+      );
+      await this._microconceptRepo.upsertProgress(current, tx);
+
+      const masteredAll = await this._microconceptRepo.areAllMasteredInChapter(
+        current.chapterId,
+        tx
+      );
+      if (masteredAll) {
+        await this._chapterRepo.markFlashcardsMastered(current.chapterId, tx);
+      }
+
+      microconcept.status = current.status;
+      return masteredAll;
+    });
+
+    return {
+      isCorrect: gradeResult.isCorrect,
+      score: gradeResult.score,
+      threshold: gradeResult.threshold,
+      workedSolutionMarkdown: gradeResult.workedSolutionMarkdown,
+      status: microconcept.status,
+      allMastered,
+    };
+  }
+}
