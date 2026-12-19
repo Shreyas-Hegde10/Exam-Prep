@@ -12,6 +12,7 @@ import {
   ChevronUp,
   FileText,
   RotateCcw,
+  SkipForward,
   XCircle,
 } from "lucide-react";
 import { RichContent } from "@/components/RichContent";
@@ -147,6 +148,26 @@ function PreviousFlashcardButton({
     >
       <ArrowLeft className="h-4 w-4" aria-hidden="true" />
       <span>Previous Flashcard</span>
+    </button>
+  );
+}
+
+function SkipFlashcardButton({
+  disabled,
+  onClick,
+}: {
+  disabled: boolean;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      disabled={disabled}
+      className="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60 focus:outline-none focus-visible:ring-2 focus-visible:ring-slate-900"
+    >
+      <span>Skip Flashcard</span>
+      <SkipForward className="h-4 w-4" aria-hidden="true" />
     </button>
   );
 }
@@ -820,14 +841,20 @@ export default function StudyWorkspace({
                     )}
 
                     {currentCard.status === "unseen" && (
-                      <button
-                        type="button"
-                        onClick={handleOpenRecall}
-                        className="inline-flex items-center gap-2 rounded-lg bg-slate-900 px-5 py-2.5 text-sm font-medium text-white transition-colors hover:bg-slate-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-slate-900 focus-visible:ring-offset-2"
-                      >
-                        <span>Test Understanding</span>
-                        <ArrowRight className="h-4 w-4" aria-hidden="true" />
-                      </button>
+                      <>
+                        <SkipFlashcardButton
+                          disabled={isSubmitting}
+                          onClick={handleAdvance}
+                        />
+                        <button
+                          type="button"
+                          onClick={handleOpenRecall}
+                          className="inline-flex items-center gap-2 rounded-lg bg-slate-900 px-5 py-2.5 text-sm font-medium text-white transition-colors hover:bg-slate-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-slate-900 focus-visible:ring-offset-2"
+                        >
+                          <span>Test Understanding</span>
+                          <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                        </button>
+                      </>
                     )}
                   </div>
                 </div>
@@ -1161,7 +1188,12 @@ export default function StudyWorkspace({
                     />
 
                     <div className="flex flex-wrap items-center gap-3">
-                      {currentCard.status !== "unseen" && (
+                      {currentCard.status === "unseen" ? (
+                        <SkipFlashcardButton
+                          disabled={isSubmitting}
+                          onClick={handleAdvance}
+                        />
+                      ) : (
                         <button
                           type="button"
                           onClick={handleAdvance}
