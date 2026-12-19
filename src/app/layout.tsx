@@ -5,9 +5,9 @@ import "./globals.css";
 import { AuthTopBar } from "@/components/AuthTopBar";
 
 export const metadata: Metadata = {
-  title: "Computer Architecture Mastery",
+  title: "CS Exam Prep",
   description:
-    "Distraction-free, mastery-based study workspace for Introduction to Computer Architecture.",
+    "lock in twin",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
