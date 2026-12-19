@@ -3,6 +3,29 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { z } from "zod";
 
+export const CourseSeedSchema = z.object({
+  slug: z.string().min(1),
+  code: z.string().min(1),
+  title: z.string().min(1),
+  description: z.string().min(1),
+  hasCumulativeExam: z.boolean().default(false),
+  unlockAllChapters: z.boolean().default(false),
+  unlockAllExams: z.boolean().default(false),
+  displayOrder: z.number().int().default(0),
+});
+
+export const DEFAULT_2GA3_COURSE: z.infer<typeof CourseSeedSchema> = {
+  slug: "2ga3",
+  code: "COMPSCI 2GA3",
+  title: "Introduction to Computer Architecture",
+  description:
+    "Work through each chapter sequentially. Master every microconcept flashcard to unlock that chapter's sample exam, and carry missed exam questions forward until resolved.",
+  hasCumulativeExam: true,
+  unlockAllChapters: false,
+  unlockAllExams: false,
+  displayOrder: 1,
+};
+
 export const MediaItemSchema = z.object({
   src: z.string().min(1),
   alt: z.string().default(""),
@@ -53,6 +76,7 @@ export const ExamSeedSchema = z.object({
   questions: z.array(ExamQuestionSeedSchema).min(1),
 });
 
+export type CourseSeed = z.infer<typeof CourseSeedSchema>;
 export type MediaItemSeed = z.infer<typeof MediaItemSchema>;
 export type MicroconceptSeed = z.infer<typeof MicroconceptSeedSchema>;
 export type ConceptSeed = z.infer<typeof ConceptSeedSchema>;
@@ -61,6 +85,7 @@ export type ExamQuestionSeed = z.infer<typeof ExamQuestionSeedSchema>;
 export type ExamSeed = z.infer<typeof ExamSeedSchema>;
 
 export interface SeedBundle {
+  course: CourseSeed;
   chapters: ChapterSeed[];
   exams: ExamSeed[];
 }
@@ -72,19 +97,23 @@ interface SeedFileEntry {
 }
 
 /**
- * Discovers, reads, and validates `seed/chapters/chapter-*.json` and
- * `seed/exams/exam-*.json` files against Zod schemas, enforcing
- * filename-to-JSON consistency and global slug uniqueness.
+ * Discovers, reads, and validates course metadata, chapter seeds, and exam
+ * seeds against Zod schemas, enforcing filename-to-JSON consistency and
+ * global slug uniqueness. Supports both legacy `seed/chapters` + `seed/exams`
+ * layout (default `2ga3`) and multi-course `seed/courses/<slug>/` layout.
  */
 export class SeedValidator {
   private _seedDir: string;
+  private _courseSlug: string;
 
   /**
-   * Initializes the validator with an explicit or auto-resolved `seed/` directory.
+   * Initializes the validator with an explicit or auto-resolved `seed/`
+   * directory and optional course slug (defaults to `"2ga3"`).
    */
-  constructor(seedDir?: string) {
+  constructor(seedDir?: string, courseSlug = "2ga3") {
     const resolved = seedDir?.trim() || SeedValidator.resolveDefaultSeedDir();
     this._seedDir = resolved;
+    this._courseSlug = courseSlug.trim() || "2ga3";
   }
 
   public get seedDir(): string {
@@ -97,6 +126,18 @@ export class SeedValidator {
       throw new Error("seedDir must be a non-empty string.");
     }
     this._seedDir = trimmed;
+  }
+
+  public get courseSlug(): string {
+    return this._courseSlug;
+  }
+
+  public set courseSlug(value: string) {
+    const trimmed = value.trim();
+    if (!trimmed) {
+      throw new Error("courseSlug must be a non-empty string.");
+    }
+    this._courseSlug = trimmed;
   }
 
   /**
@@ -119,8 +160,35 @@ export class SeedValidator {
    * every exam references a valid chapter.
    */
   public loadAndValidate(): SeedBundle {
-    const chaptersDir = path.join(this._seedDir, "chapters");
-    const examsDir = path.join(this._seedDir, "exams");
+    const courseDir = path.join(this._seedDir, "courses", this._courseSlug);
+    const courseJsonPath = path.join(courseDir, "course.json");
+    const hasCourseLayout = fs.existsSync(courseJsonPath);
+
+    let course: CourseSeed;
+    let chaptersDir: string;
+    let examsDir: string;
+
+    if (hasCourseLayout) {
+      course = SeedValidator.parseJsonFileAndValidate(
+        courseJsonPath,
+        CourseSeedSchema
+      );
+      if (course.slug !== this._courseSlug) {
+        throw new Error(
+          `Course slug mismatch in ${courseJsonPath}: requested "${this._courseSlug}", JSON has "${course.slug}"`
+        );
+      }
+      chaptersDir = path.join(courseDir, "chapters");
+      examsDir = path.join(courseDir, "exams");
+    } else if (this._courseSlug === "2ga3") {
+      course = DEFAULT_2GA3_COURSE;
+      chaptersDir = path.join(this._seedDir, "chapters");
+      examsDir = path.join(this._seedDir, "exams");
+    } else {
+      throw new Error(
+        `Course "${this._courseSlug}" not found. Expected "${courseJsonPath}".`
+      );
+    }
 
     const chapterFiles = SeedValidator.findNumberedSeedFiles(
       chaptersDir,
@@ -212,7 +280,7 @@ export class SeedValidator {
       loadedExams.push(exam);
     }
 
-    return { chapters: loadedChapters, exams: loadedExams };
+    return { course, chapters: loadedChapters, exams: loadedExams };
   }
 
   private static findNumberedSeedFiles(
@@ -254,19 +322,26 @@ export class SeedValidator {
     entry: SeedFileEntry,
     schema: z.ZodType<T>
   ): T {
-    const rawContent = fs.readFileSync(entry.filePath, "utf8");
+    return SeedValidator.parseJsonFileAndValidate(entry.filePath, schema);
+  }
+
+  private static parseJsonFileAndValidate<T>(
+    filePath: string,
+    schema: z.ZodType<T>
+  ): T {
+    const rawContent = fs.readFileSync(filePath, "utf8");
     let parsedJson: unknown;
     try {
       parsedJson = JSON.parse(rawContent);
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
-      throw new Error(`Invalid JSON in ${entry.filePath}: ${message}`);
+      throw new Error(`Invalid JSON in ${filePath}: ${message}`);
     }
 
     const result = schema.safeParse(parsedJson);
     if (!result.success) {
       throw new Error(
-        `Validation failed for ${entry.filePath}:\n${SeedValidator.formatZodIssues(result.error.issues)}`
+        `Validation failed for ${filePath}:\n${SeedValidator.formatZodIssues(result.error.issues)}`
       );
     }
 

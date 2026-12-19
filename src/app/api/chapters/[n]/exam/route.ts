@@ -5,12 +5,15 @@ interface RouteParams {
 }
 
 export async function GET(
-  _request: Request,
+  request: Request,
   context: RouteParams
 ): Promise<Response> {
   const { authService, httpHelper, chapterExamService } =
     ServiceContainer.getInstance();
   await httpHelper.ensureDynamicRequest();
+
+  const courseSlug =
+    new URL(request.url).searchParams.get("course")?.trim() || "2ga3";
 
   let chapterNumber: number | null = null;
   try {
@@ -24,7 +27,8 @@ export async function GET(
 
     const payload = await chapterExamService.getExamWorkspace(
       chapterNumber,
-      user.id
+      user.id,
+      courseSlug
     );
     if (!payload) {
       return httpHelper.jsonError(`Chapter ${chapterNumber} not found.`, 404);
@@ -36,7 +40,10 @@ export async function GET(
     if (authResponse) {
       return authResponse;
     }
-    console.error({ chapterNumber, error }, "Failed to load chapter exam");
+    console.error(
+      { courseSlug, chapterNumber, error },
+      "Failed to load chapter exam"
+    );
     return httpHelper.jsonError("Failed to load chapter exam.", 500);
   }
 }

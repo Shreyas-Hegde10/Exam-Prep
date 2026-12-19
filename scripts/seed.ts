@@ -10,14 +10,34 @@ function getAppRoot(): string {
   return path.resolve(path.dirname(currentFile), "..");
 }
 
+function parseCourseArg(argv: string[]): string {
+  const idx = argv.indexOf("--course");
+  if (idx !== -1 && idx + 1 < argv.length) {
+    const value = argv[idx + 1]?.trim();
+    if (value) {
+      return value;
+    }
+  }
+  const eqArg = argv.find((arg) => arg.startsWith("--course="));
+  if (eqArg) {
+    const value = eqArg.slice("--course=".length).trim();
+    if (value) {
+      return value;
+    }
+  }
+  return "2ga3";
+}
+
 async function main(): Promise<void> {
   const skipEmbeddings = process.argv.includes("--skip-embeddings");
+  const courseSlug = parseCourseArg(process.argv.slice(2));
   const appRoot = getAppRoot();
 
   DatabaseSeeder.loadEnvFiles([process.cwd(), appRoot]);
 
   const validator = new SeedValidator(
-    SeedValidator.resolveDefaultSeedDir(appRoot)
+    SeedValidator.resolveDefaultSeedDir(appRoot),
+    courseSlug
   );
   const dbManager = new DatabaseManager();
   const embeddingClient = new GeminiEmbeddingClient();

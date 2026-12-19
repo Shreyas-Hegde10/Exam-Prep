@@ -14,11 +14,35 @@ import {
 
 export const EMBEDDING_DIMENSIONS = 3072;
 
-export const chapters = pgTable("chapters", {
+export const courses = pgTable("courses", {
   id: serial("id").primaryKey(),
-  chapterNumber: integer("chapter_number").notNull().unique(),
+  slug: text("slug").notNull().unique(),
+  code: text("code").notNull(),
   title: text("title").notNull(),
+  description: text("description").notNull(),
+  hasCumulativeExam: boolean("has_cumulative_exam").notNull().default(false),
+  unlockAllChapters: boolean("unlock_all_chapters").notNull().default(false),
+  unlockAllExams: boolean("unlock_all_exams").notNull().default(false),
+  displayOrder: integer("display_order").notNull().default(0),
 });
+
+export const chapters = pgTable(
+  "chapters",
+  {
+    id: serial("id").primaryKey(),
+    courseId: integer("course_id")
+      .notNull()
+      .references(() => courses.id, { onDelete: "cascade" }),
+    chapterNumber: integer("chapter_number").notNull(),
+    title: text("title").notNull(),
+  },
+  (table) => [
+    unique("chapters_course_chapter_uniq").on(
+      table.courseId,
+      table.chapterNumber
+    ),
+  ]
+);
 
 export const userChapterProgress = pgTable(
   "user_chapter_progress",
@@ -146,6 +170,9 @@ export const carryoverQueue = pgTable(
     ),
   ]
 );
+
+export type Course = typeof courses.$inferSelect;
+export type NewCourse = typeof courses.$inferInsert;
 
 export type Chapter = typeof chapters.$inferSelect;
 export type NewChapter = typeof chapters.$inferInsert;

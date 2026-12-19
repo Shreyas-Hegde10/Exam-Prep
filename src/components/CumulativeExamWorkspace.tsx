@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import {
   ArrowLeft,
   ArrowRight,
@@ -39,6 +40,10 @@ const EMPTY_ATTEMPT: QuestionAttemptState = {
 };
 
 export default function CumulativeExamWorkspace() {
+  const searchParams = useSearchParams();
+  const courseSlug = searchParams?.get("course")?.trim() || "2ga3";
+  const syllabusHref = `/courses/${courseSlug}`;
+
   const [session, setSession] = useState<CumulativeExamController>(
     () => new CumulativeExamController("weighted")
   );
@@ -83,7 +88,7 @@ export default function CumulativeExamWorkspace() {
     const controller = new AbortController();
 
     apiClient
-      .getCumulativeExam(mode, controller.signal)
+      .getCumulativeExam(mode, controller.signal, courseSlug)
       .then((data) => {
         setLoadError(null);
         resetSessionWithQuestions(data.questions, false, mode);
@@ -104,7 +109,7 @@ export default function CumulativeExamWorkspace() {
     return () => {
       controller.abort();
     };
-  }, [mode, resetSessionWithQuestions]);
+  }, [courseSlug, mode, resetSessionWithQuestions]);
 
   const handleModeSwitch = useCallback(
     (nextMode: CumulativeExamMode) => {
@@ -115,7 +120,7 @@ export default function CumulativeExamWorkspace() {
       setLoadError(null);
       if (nextMode === mode) {
         apiClient
-          .getCumulativeExam(nextMode)
+          .getCumulativeExam(nextMode, undefined, courseSlug)
           .then((data) => {
             resetSessionWithQuestions(data.questions, false, nextMode);
             setLoading(false);
@@ -136,7 +141,7 @@ export default function CumulativeExamWorkspace() {
         });
       }
     },
-    [isMissedOnlyPass, mode, resetSessionWithQuestions]
+    [courseSlug, isMissedOnlyPass, mode, resetSessionWithQuestions]
   );
 
   const handleShuffle = useCallback(() => {
@@ -327,6 +332,7 @@ export default function CumulativeExamWorkspace() {
         description={loadError}
         actionLabel="Retry"
         onAction={() => handleModeSwitch(mode)}
+        secondaryHref={syllabusHref}
         tone="error"
       />
     );
@@ -337,6 +343,7 @@ export default function CumulativeExamWorkspace() {
       <WorkspaceStateCard
         title="No Exam Questions Available"
         description="Run the database seed script to populate Chapters 1–5 exam questions."
+        secondaryHref={syllabusHref}
       />
     );
   }
@@ -347,7 +354,7 @@ export default function CumulativeExamWorkspace() {
         <div className="mx-auto flex w-full max-w-4xl flex-col gap-3 px-4 py-4 sm:px-6">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <Link
-              href="/courses/2ga3"
+              href={syllabusHref}
               className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-600 transition-colors hover:text-slate-950 focus:outline-none focus-visible:ring-2 focus-visible:ring-slate-900"
             >
               <ArrowLeft className="h-4 w-4" aria-hidden="true" />
@@ -536,7 +543,7 @@ export default function CumulativeExamWorkspace() {
 
             <div className="flex justify-end border-t border-slate-200 pt-4">
               <Link
-                href="/courses/2ga3"
+                href={syllabusHref}
                 className="inline-flex items-center gap-2 text-sm font-medium text-slate-700 hover:text-slate-950"
               >
                 <ArrowLeft className="h-4 w-4" aria-hidden="true" />

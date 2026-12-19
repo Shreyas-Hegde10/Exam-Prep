@@ -11,7 +11,11 @@ import {
   ExamAttemptModel,
   ExamScoreBreakdownModel,
 } from "@/models";
-import type { ChapterRepository, ExamRepository } from "@/repositories";
+import type {
+  ChapterRepository,
+  CourseRepository,
+  ExamRepository,
+} from "@/repositories";
 import type { SemanticGrader } from "@/services/ai";
 
 /**
@@ -30,6 +34,7 @@ export type GradeExamServiceResult =
  */
 export class ChapterExamService {
   private _dbManager: DatabaseManager;
+  private _courseRepo: CourseRepository;
   private _chapterRepo: ChapterRepository;
   private _examRepo: ExamRepository;
   private _grader: SemanticGrader;
@@ -39,11 +44,13 @@ export class ChapterExamService {
    */
   constructor(
     dbManager: DatabaseManager,
+    courseRepo: CourseRepository,
     chapterRepo: ChapterRepository,
     examRepo: ExamRepository,
     grader: SemanticGrader
   ) {
     this._dbManager = dbManager;
+    this._courseRepo = courseRepo;
     this._chapterRepo = chapterRepo;
     this._examRepo = examRepo;
     this._grader = grader;
@@ -55,6 +62,14 @@ export class ChapterExamService {
 
   public set dbManager(value: DatabaseManager) {
     this._dbManager = value;
+  }
+
+  public get courseRepo(): CourseRepository {
+    return this._courseRepo;
+  }
+
+  public set courseRepo(value: CourseRepository) {
+    this._courseRepo = value;
   }
 
   public get chapterRepo(): ChapterRepository {
@@ -88,10 +103,17 @@ export class ChapterExamService {
    */
   public async getExamWorkspace(
     chapterNumber: number,
-    userId: string
+    userId: string,
+    courseSlug = "2ga3"
   ): Promise<ExamWorkspaceResponse | null> {
     return this._dbManager.runAsUser(userId, async (tx) => {
-      const chapter = await this._chapterRepo.findByChapterNumber(
+      const course = await this._courseRepo.findBySlug(courseSlug, tx);
+      if (!course) {
+        return null;
+      }
+
+      const chapter = await this._chapterRepo.findByCourseAndChapterNumber(
+        course,
         chapterNumber,
         userId,
         tx
@@ -109,6 +131,7 @@ export class ChapterExamService {
         await this._examRepo.findActiveCarryoverBeforeChapter(
           chapterNumber,
           userId,
+          course.id,
           tx
         );
 
@@ -139,12 +162,18 @@ export class ChapterExamService {
     request: GradeExamRequest,
     userId: string
   ): Promise<GradeExamServiceResult> {
+    const courseSlug = request.courseSlug ?? "2ga3";
     const { examChapterNumber, questionId, userAnswer } = request;
 
-    const { examChapter, question } = await this._dbManager.runAsUser(
+    const { course, examChapter, question } = await this._dbManager.runAsUser(
       userId,
       async (tx) => {
-        const chapter = await this._chapterRepo.findByChapterNumber(
+        const foundCourse = await this._courseRepo.findBySlug(courseSlug, tx);
+        if (!foundCourse) {
+          return { course: null, examChapter: null, question: null };
+        }
+        const chapter = await this._chapterRepo.findByCourseAndChapterNumber(
+          foundCourse,
           examChapterNumber,
           userId,
           tx
@@ -153,9 +182,20 @@ export class ChapterExamService {
           questionId,
           tx
         );
-        return { examChapter: chapter, question: foundQuestion };
+        return {
+          course: foundCourse,
+          examChapter: chapter,
+          question: foundQuestion,
+        };
       }
     );
+
+    if (!course) {
+      return {
+        status: "not_found",
+        message: `Course "${courseSlug}" not found.`,
+      };
+    }
 
     if (!examChapter) {
       return {
@@ -168,6 +208,13 @@ export class ChapterExamService {
       return {
         status: "not_found",
         message: `Exam question ${questionId} not found.`,
+      };
+    }
+
+    if (question.courseId !== course.id) {
+      return {
+        status: "invalid_question",
+        message: `Question ${questionId} does not belong to course "${courseSlug}".`,
       };
     }
 
@@ -256,10 +303,17 @@ export class ChapterExamService {
    */
   public async completeExam(
     chapterNumber: number,
-    userId: string
+    userId: string,
+    courseSlug = "2ga3"
   ): Promise<ExamCompleteResponse | null> {
     return this._dbManager.runAsUser(userId, async (tx) => {
-      const chapter = await this._chapterRepo.findByChapterNumber(
+      const course = await this._courseRepo.findBySlug(courseSlug, tx);
+      if (!course) {
+        return null;
+      }
+
+      const chapter = await this._chapterRepo.findByCourseAndChapterNumber(
+        course,
         chapterNumber,
         userId,
         tx
@@ -271,6 +325,7 @@ export class ChapterExamService {
       const latestAttempts = await this._examRepo.findLatestAttemptsForChapter(
         chapterNumber,
         userId,
+        course.id,
         tx
       );
 
@@ -286,7 +341,8 @@ export class ChapterExamService {
 
       await this._chapterRepo.markExamCompleted(chapter.id, userId, tx);
 
-      const nextChapter = await this._chapterRepo.findByChapterNumber(
+      const nextChapter = await this._chapterRepo.findByCourseAndChapterNumber(
+        course,
         chapterNumber + 1,
         userId,
         tx
@@ -302,6 +358,7 @@ export class ChapterExamService {
           await this._examRepo.findActiveCarryoverUpToChapter(
             chapterNumber,
             userId,
+            course.id,
             tx
           );
       }

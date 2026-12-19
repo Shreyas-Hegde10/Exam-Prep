@@ -15,6 +15,7 @@ interface EmbeddingJob {
 }
 
 export interface SeedSummary {
+  courseSlug: string;
   chaptersCount: number;
   microconceptsCount: number;
   examQuestionsCount: number;
@@ -137,8 +138,11 @@ export class DatabaseSeeder {
    * database pool.
    */
   public async run(skipEmbeddings = false): Promise<SeedSummary> {
-    const { chapters: chaptersData, exams: examsData } =
-      this._validator.loadAndValidate();
+    const {
+      course: courseData,
+      chapters: chaptersData,
+      exams: examsData,
+    } = this._validator.loadAndValidate();
 
     const embeddingsMap = await this.buildEmbeddingsMap(
       chaptersData,
@@ -146,24 +150,51 @@ export class DatabaseSeeder {
       skipEmbeddings
     );
 
-    const { chapters, microconcepts, examQuestions } = schema;
+    const { courses, chapters, microconcepts, examQuestions } = schema;
 
     let microconceptCount = 0;
     let examQuestionCount = 0;
 
     try {
       await this._dbManager.runInTransaction(async (tx) => {
+        const [courseRow] = await tx
+          .insert(courses)
+          .values({
+            slug: courseData.slug,
+            code: courseData.code,
+            title: courseData.title,
+            description: courseData.description,
+            hasCumulativeExam: courseData.hasCumulativeExam,
+            unlockAllChapters: courseData.unlockAllChapters,
+            unlockAllExams: courseData.unlockAllExams,
+            displayOrder: courseData.displayOrder,
+          })
+          .onConflictDoUpdate({
+            target: courses.slug,
+            set: {
+              code: courseData.code,
+              title: courseData.title,
+              description: courseData.description,
+              hasCumulativeExam: courseData.hasCumulativeExam,
+              unlockAllChapters: courseData.unlockAllChapters,
+              unlockAllExams: courseData.unlockAllExams,
+              displayOrder: courseData.displayOrder,
+            },
+          })
+          .returning({ id: courses.id });
+
         const chapterIdByNumber = new Map<number, number>();
 
         for (const chapterData of chaptersData) {
           const [chapterRow] = await tx
             .insert(chapters)
             .values({
+              courseId: courseRow.id,
               chapterNumber: chapterData.chapterNumber,
               title: chapterData.title,
             })
             .onConflictDoUpdate({
-              target: chapters.chapterNumber,
+              target: [chapters.courseId, chapters.chapterNumber],
               set: {
                 title: chapterData.title,
               },
@@ -251,10 +282,11 @@ export class DatabaseSeeder {
       });
 
       console.log(
-        `[seed] Done: ${chaptersData.length} chapters, ${microconceptCount} microconcepts, ${examQuestionCount} exam questions upserted (${skipEmbeddings ? "embeddings skipped" : `${embeddingsMap.size} embeddings stored`}).`
+        `[seed] Done (${courseData.slug}): ${chaptersData.length} chapters, ${microconceptCount} microconcepts, ${examQuestionCount} exam questions upserted (${skipEmbeddings ? "embeddings skipped" : `${embeddingsMap.size} embeddings stored`}).`
       );
 
       return {
+        courseSlug: courseData.slug,
         chaptersCount: chaptersData.length,
         microconceptsCount: microconceptCount,
         examQuestionsCount: examQuestionCount,

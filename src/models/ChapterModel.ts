@@ -1,14 +1,18 @@
 import type { Chapter, UserChapterProgress } from "@/db/schema";
 import type { ChapterMeta, ChapterSummary } from "@/lib/types";
+import type { CourseModel } from "./CourseModel";
 
 /**
  * Initialization parameters for constructing a `ChapterModel`.
  */
 export interface ChapterModelInit {
   id: number;
+  courseId?: number;
+  courseSlug?: string;
   chapterNumber: number;
   title: string;
   isUnlocked: boolean;
+  examUnlocked?: boolean;
   flashcardsMastered: boolean;
   examCompleted: boolean;
   totalFlashcards?: number;
@@ -18,15 +22,18 @@ export interface ChapterModelInit {
 }
 
 /**
- * Represents a course chapter in the COMPSCI 2GA3 syllabus along with its
- * native PostgreSQL boolean progression flags (unlock status, flashcard
- * mastery, exam completion) and optional aggregate dashboard statistics.
+ * Represents a course chapter along with its native PostgreSQL boolean
+ * progression flags (unlock status, exam unlock status, flashcard mastery,
+ * exam completion) and optional aggregate dashboard statistics.
  */
 export class ChapterModel {
   private _id: number = 1;
+  private _courseId: number = 1;
+  private _courseSlug: string = "2ga3";
   private _chapterNumber: number = 1;
   private _title: string = "";
   private _isUnlocked: boolean = false;
+  private _examUnlocked: boolean = false;
   private _flashcardsMastered: boolean = false;
   private _examCompleted: boolean = false;
   private _totalFlashcards: number = 0;
@@ -39,9 +46,12 @@ export class ChapterModel {
    */
   constructor(params: ChapterModelInit) {
     this.id = params.id;
+    this.courseId = params.courseId ?? 1;
+    this.courseSlug = params.courseSlug ?? "2ga3";
     this.chapterNumber = params.chapterNumber;
     this.title = params.title;
     this.isUnlocked = params.isUnlocked;
+    this.examUnlocked = params.examUnlocked ?? false;
     this.flashcardsMastered = params.flashcardsMastered;
     this.examCompleted = params.examCompleted;
     this.totalFlashcards = params.totalFlashcards ?? 0;
@@ -59,6 +69,29 @@ export class ChapterModel {
       throw new Error("ChapterModel id must be a positive integer.");
     }
     this._id = value;
+  }
+
+  get courseId(): number {
+    return this._courseId;
+  }
+
+  set courseId(value: number) {
+    if (!Number.isInteger(value) || value <= 0) {
+      throw new Error("ChapterModel courseId must be a positive integer.");
+    }
+    this._courseId = value;
+  }
+
+  get courseSlug(): string {
+    return this._courseSlug;
+  }
+
+  set courseSlug(value: string) {
+    const trimmed = value.trim();
+    if (!trimmed) {
+      throw new Error("ChapterModel courseSlug must be a non-empty string.");
+    }
+    this._courseSlug = trimmed;
   }
 
   get chapterNumber(): number {
@@ -90,6 +123,14 @@ export class ChapterModel {
 
   set isUnlocked(value: boolean) {
     this._isUnlocked = Boolean(value);
+  }
+
+  get examUnlocked(): boolean {
+    return this._examUnlocked;
+  }
+
+  set examUnlocked(value: boolean) {
+    this._examUnlocked = Boolean(value);
   }
 
   get flashcardsMastered(): boolean {
@@ -161,11 +202,14 @@ export class ChapterModel {
   }
 
   /**
-   * Returns `true` if the chapter is unlocked and either flashcards are
-   * mastered or the exam was already completed.
+   * Returns `true` if the chapter is unlocked and the exam is unlocked (either
+   * by course policy, flashcard mastery, or prior exam completion).
    */
   canStartExam(): boolean {
-    return this._isUnlocked && (this._flashcardsMastered || this._examCompleted);
+    return (
+      this._isUnlocked &&
+      (this._examUnlocked || this._flashcardsMastered || this._examCompleted)
+    );
   }
 
   /**
@@ -182,7 +226,7 @@ export class ChapterModel {
       };
     }
 
-    if (this._flashcardsMastered) {
+    if (this._examUnlocked || this._flashcardsMastered) {
       return {
         label: "Ready",
         toneClass: "border-sky-200 bg-sky-50 text-sky-900",
@@ -201,9 +245,11 @@ export class ChapterModel {
   toMetaDTO(): ChapterMeta {
     return {
       id: this._id,
+      courseSlug: this._courseSlug,
       chapterNumber: this._chapterNumber,
       title: this._title,
       isUnlocked: this._isUnlocked,
+      examUnlocked: this._examUnlocked,
       flashcardsMastered: this._flashcardsMastered,
       examCompleted: this._examCompleted,
     };
@@ -224,18 +270,30 @@ export class ChapterModel {
   }
 
   /**
-   * Maps a Drizzle PostgreSQL `chapters` row and optional per-user
-   * `user_chapter_progress` row into a `ChapterModel`.
+   * Maps a Drizzle PostgreSQL `chapters` row, optional per-user
+   * `user_chapter_progress` row, and optional `CourseModel` policy into a
+   * `ChapterModel`.
    */
   static fromRow(
     row: Chapter,
-    progress?: UserChapterProgress | null
+    progress?: UserChapterProgress | null,
+    course?: CourseModel | null
   ): ChapterModel {
+    const isUnlocked = course?.unlockAllChapters
+      ? true
+      : (progress?.isUnlocked ?? row.chapterNumber === 1);
+    const examUnlocked = course?.unlockAllExams
+      ? true
+      : Boolean(progress?.flashcardsMastered || progress?.examCompleted);
+
     return new ChapterModel({
       id: row.id,
+      courseId: row.courseId,
+      courseSlug: course?.slug ?? "2ga3",
       chapterNumber: row.chapterNumber,
       title: row.title,
-      isUnlocked: progress?.isUnlocked ?? row.chapterNumber === 1,
+      isUnlocked,
+      examUnlocked,
       flashcardsMastered: progress?.flashcardsMastered ?? false,
       examCompleted: progress?.examCompleted ?? false,
     });

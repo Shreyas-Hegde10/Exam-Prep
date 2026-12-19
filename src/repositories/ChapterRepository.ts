@@ -1,7 +1,7 @@
 import { and, asc, eq, sql } from "drizzle-orm";
 import type { DatabaseManager, DbExecutor } from "@/db/DatabaseManager";
 import { chapters, userChapterProgress } from "@/db/schema";
-import { ChapterModel } from "@/models";
+import { ChapterModel, type CourseModel } from "@/models";
 
 /**
  * Async PostgreSQL data access repository for the `chapters` and
@@ -51,6 +51,72 @@ export class ChapterRepository {
       .orderBy(asc(chapters.chapterNumber));
 
     return rows.map((row) => ChapterModel.fromRow(row.chapter, row.progress));
+  }
+
+  /**
+   * Fetches all chapters for a specific course sorted ascending by
+   * `chapter_number` joined with the user's `user_chapter_progress` row.
+   */
+  public async findAllOrderedByCourse(
+    course: CourseModel,
+    userId: string,
+    tx?: DbExecutor
+  ): Promise<ChapterModel[]> {
+    const client: DbExecutor = tx ?? this._dbManager.db;
+    const rows = await client
+      .select({
+        chapter: chapters,
+        progress: userChapterProgress,
+      })
+      .from(chapters)
+      .leftJoin(
+        userChapterProgress,
+        and(
+          eq(userChapterProgress.chapterId, chapters.id),
+          eq(userChapterProgress.userId, userId)
+        )
+      )
+      .where(eq(chapters.courseId, course.id))
+      .orderBy(asc(chapters.chapterNumber));
+
+    return rows.map((row) =>
+      ChapterModel.fromRow(row.chapter, row.progress, course)
+    );
+  }
+
+  /**
+   * Finds a single chapter within a specific course by its `chapterNumber`
+   * joined with the user's `user_chapter_progress` row.
+   */
+  public async findByCourseAndChapterNumber(
+    course: CourseModel,
+    chapterNumber: number,
+    userId: string,
+    tx?: DbExecutor
+  ): Promise<ChapterModel | null> {
+    const client: DbExecutor = tx ?? this._dbManager.db;
+    const [row] = await client
+      .select({
+        chapter: chapters,
+        progress: userChapterProgress,
+      })
+      .from(chapters)
+      .leftJoin(
+        userChapterProgress,
+        and(
+          eq(userChapterProgress.chapterId, chapters.id),
+          eq(userChapterProgress.userId, userId)
+        )
+      )
+      .where(
+        and(
+          eq(chapters.courseId, course.id),
+          eq(chapters.chapterNumber, chapterNumber)
+        )
+      )
+      .limit(1);
+
+    return row ? ChapterModel.fromRow(row.chapter, row.progress, course) : null;
   }
 
   /**

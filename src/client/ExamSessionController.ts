@@ -118,7 +118,11 @@ export class ExamSessionController {
       return { allowed: false, reason: "locked" };
     }
 
-    if (!data.chapter.flashcardsMastered && !data.chapter.examCompleted) {
+    if (
+      !data.chapter.examUnlocked &&
+      !data.chapter.flashcardsMastered &&
+      !data.chapter.examCompleted
+    ) {
       return { allowed: false, reason: "unmastered" };
     }
 

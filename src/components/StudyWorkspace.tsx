@@ -151,9 +151,24 @@ function PreviousFlashcardButton({
   );
 }
 
-export default function StudyWorkspace() {
-  const params = useParams<{ n: string }>();
+export interface StudyWorkspaceProps {
+  courseSlug?: string;
+}
+
+export default function StudyWorkspace({
+  courseSlug: courseSlugProp,
+}: StudyWorkspaceProps = {}) {
+  const params = useParams<{ courseSlug?: string | string[]; n: string }>();
+  const rawCourseSlug = courseSlugProp ?? params?.courseSlug;
+  const courseSlug =
+    (Array.isArray(rawCourseSlug) ? rawCourseSlug[0] : rawCourseSlug)?.trim() ||
+    "2ga3";
   const chapterNumber = markdownHelper.parseChapterNumberParam(params?.n);
+  const syllabusHref = `/courses/${courseSlug}`;
+  const examHref =
+    chapterNumber !== null
+      ? `/courses/${courseSlug}/chapter/${chapterNumber}/exam`
+      : syllabusHref;
 
   const [loading, setLoading] = useState<boolean>(true);
   const [transitioningQueue, setTransitioningQueue] = useState<boolean>(false);
@@ -179,7 +194,7 @@ export default function StudyWorkspace() {
   const [gradingError, setGradingError] = useState<string | null>(null);
   const [showWorkedSolution, setShowWorkedSolution] = useState<boolean>(false);
 
-  const loadedChapterRef = useRef<number | null>(null);
+  const loadedChapterRef = useRef<string | null>(null);
   const modeRef = useRef<StudySessionController["mode"]>("main");
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
 
@@ -217,7 +232,8 @@ export default function StudyWorkspace() {
       try {
         const data = await apiClient.getChapterFlashcards(
           targetChapter,
-          signal
+          signal,
+          courseSlug
         );
 
         if (!data.chapter.isUnlocked) {
@@ -234,7 +250,7 @@ export default function StudyWorkspace() {
           return;
         }
 
-        loadedChapterRef.current = targetChapter;
+        loadedChapterRef.current = `${courseSlug}:${targetChapter}`;
         setLoadError(null);
         applyWorkspaceData(data);
       } catch (err) {
@@ -272,7 +288,7 @@ export default function StudyWorkspace() {
         }
       }
     },
-    [applyWorkspaceData]
+    [applyWorkspaceData, courseSlug]
   );
 
   useEffect(() => {
@@ -283,7 +299,7 @@ export default function StudyWorkspace() {
     // Preserve in-progress recall/draft state across Next.js <Activity> hide/show
     // when returning to an active chapter session.
     if (
-      loadedChapterRef.current === chapterNumber &&
+      loadedChapterRef.current === `${courseSlug}:${chapterNumber}` &&
       modeRef.current !== "completed"
     ) {
       return;
@@ -294,7 +310,7 @@ export default function StudyWorkspace() {
     return () => {
       controller.abort();
     };
-  }, [chapterNumber, fetchFlashcards]);
+  }, [chapterNumber, courseSlug, fetchFlashcards]);
 
   const handleReloadFlashcards = useCallback(
     (isQueueTransition = false) => {
@@ -452,6 +468,7 @@ export default function StudyWorkspace() {
       <WorkspaceStateCard
         title="Invalid Chapter"
         description="The requested chapter number is not valid. Choose a chapter from the syllabus."
+        secondaryHref={syllabusHref}
       />
     );
   }
@@ -480,6 +497,7 @@ export default function StudyWorkspace() {
         onAction={
           loadError.canRetry ? () => handleReloadFlashcards(false) : undefined
         }
+        secondaryHref={syllabusHref}
       />
     );
   }
@@ -510,7 +528,7 @@ export default function StudyWorkspace() {
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex min-w-0 items-center gap-3">
               <Link
-                href="/courses/2ga3"
+                href={syllabusHref}
                 className="inline-flex items-center gap-1.5 rounded-md border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-50 hover:text-slate-950 focus:outline-none focus-visible:ring-2 focus-visible:ring-slate-900"
               >
                 <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
@@ -524,7 +542,16 @@ export default function StudyWorkspace() {
               </div>
             </div>
 
-            <div className="flex items-center gap-2.5">
+            <div className="flex flex-wrap items-center gap-2.5">
+              {chapter?.examUnlocked && mode !== "completed" && (
+                <Link
+                  href={examHref}
+                  className="inline-flex items-center gap-1.5 rounded-md border border-slate-300 bg-white px-2.5 py-1 text-xs font-medium text-slate-800 transition-colors hover:bg-slate-50 hover:text-slate-950 focus:outline-none focus-visible:ring-2 focus-visible:ring-slate-900"
+                >
+                  <FileText className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Take Exam</span>
+                </Link>
+              )}
               <span
                 className={[
                   "inline-flex items-center rounded-md border px-2.5 py-1 text-xs font-semibold",
@@ -592,7 +619,7 @@ export default function StudyWorkspace() {
 
                   <div className="mt-6 flex flex-wrap items-center gap-3">
                     <Link
-                      href={`/chapter/${chapterNumber}/exam`}
+                      href={examHref}
                       className="inline-flex items-center gap-2 rounded-lg bg-slate-900 px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-slate-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-slate-900 focus-visible:ring-offset-2"
                     >
                       <FileText className="h-4 w-4" aria-hidden="true" />
@@ -601,7 +628,7 @@ export default function StudyWorkspace() {
                     </Link>
 
                     <Link
-                      href="/courses/2ga3"
+                      href={syllabusHref}
                       className="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm font-medium text-slate-900 transition-colors hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-slate-900"
                     >
                       <ArrowLeft className="h-4 w-4" aria-hidden="true" />
@@ -674,6 +701,7 @@ export default function StudyWorkspace() {
             description="No flashcards were found for this chapter queue."
             actionLabel="Reload"
             onAction={() => handleReloadFlashcards(false)}
+            secondaryHref={syllabusHref}
           />
         )}
 

@@ -5,7 +5,11 @@ import type {
   GradeFlashcardRequest,
   GradeFlashcardResponse,
 } from "@/lib/types";
-import type { ChapterRepository, MicroconceptRepository } from "@/repositories";
+import type {
+  ChapterRepository,
+  CourseRepository,
+  MicroconceptRepository,
+} from "@/repositories";
 import type { SemanticGrader } from "@/services/ai";
 
 /**
@@ -15,6 +19,7 @@ import type { SemanticGrader } from "@/services/ai";
  */
 export class FlashcardService {
   private _dbManager: DatabaseManager;
+  private _courseRepo: CourseRepository;
   private _chapterRepo: ChapterRepository;
   private _microconceptRepo: MicroconceptRepository;
   private _grader: SemanticGrader;
@@ -24,11 +29,13 @@ export class FlashcardService {
    */
   constructor(
     dbManager: DatabaseManager,
+    courseRepo: CourseRepository,
     chapterRepo: ChapterRepository,
     microconceptRepo: MicroconceptRepository,
     grader: SemanticGrader
   ) {
     this._dbManager = dbManager;
+    this._courseRepo = courseRepo;
     this._chapterRepo = chapterRepo;
     this._microconceptRepo = microconceptRepo;
     this._grader = grader;
@@ -40,6 +47,14 @@ export class FlashcardService {
 
   public set dbManager(value: DatabaseManager) {
     this._dbManager = value;
+  }
+
+  public get courseRepo(): CourseRepository {
+    return this._courseRepo;
+  }
+
+  public set courseRepo(value: CourseRepository) {
+    this._courseRepo = value;
   }
 
   public get chapterRepo(): ChapterRepository {
@@ -73,10 +88,17 @@ export class FlashcardService {
    */
   public async getWorkspace(
     chapterNumber: number,
-    userId: string
+    userId: string,
+    courseSlug = "2ga3"
   ): Promise<FlashcardWorkspaceResponse | null> {
     return this._dbManager.runAsUser(userId, async (tx) => {
-      const chapter = await this._chapterRepo.findByChapterNumber(
+      const course = await this._courseRepo.findBySlug(courseSlug, tx);
+      if (!course) {
+        return null;
+      }
+
+      const chapter = await this._chapterRepo.findByCourseAndChapterNumber(
+        course,
         chapterNumber,
         userId,
         tx

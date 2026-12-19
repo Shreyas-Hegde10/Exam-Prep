@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { AlertCircle, BookOpen, CheckCircle2, Lock } from "lucide-react";
-import type { ChapterSummary } from "@/lib/types";
+import type { ChapterSummary, CourseSummary } from "@/lib/types";
 import { StudyApiClient } from "@/client";
 
 const apiClient = new StudyApiClient();
@@ -83,18 +83,44 @@ function CourseNodeCircle({ chapter }: CourseNodeCircleProps) {
   );
 }
 
+function CourseCardSkeleton() {
+  return (
+    <div
+      className="rounded-xl border border-slate-200 bg-white p-6"
+      aria-busy="true"
+      aria-label="Loading course"
+    >
+      <div className="border-b border-slate-200 pb-3">
+        <div className="h-4 w-28 rounded bg-slate-200" />
+        <div className="mt-1.5 h-3 w-48 rounded bg-slate-100" />
+      </div>
+      <div className="mt-5 space-y-5">
+        {Array.from({ length: 5 }).map((_, idx) => (
+          <div key={idx} className="flex items-center gap-4">
+            <div className="h-10 w-10 shrink-0 rounded-full bg-slate-200" />
+            <div className="flex-1 space-y-2">
+              <div className="h-4 w-48 rounded bg-slate-200" />
+              <div className="h-3 w-24 rounded bg-slate-100" />
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 export default function MyCoursesPage() {
-  const [chapters, setChapters] = useState<ChapterSummary[]>([]);
+  const [courses, setCourses] = useState<CourseSummary[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     const controller = new AbortController();
     apiClient
-      .getChapters(controller.signal)
+      .getCourses(controller.signal)
       .then((data) => {
         setError(null);
-        setChapters(data);
+        setCourses(data);
         setLoading(false);
       })
       .catch((err: unknown) => {
@@ -120,102 +146,101 @@ export default function MyCoursesPage() {
           My courses
         </h1>
 
-        <div className="mt-8 grid grid-cols-1 gap-8 md:grid-cols-2">
-          <Link
-            href="/courses/2ga3"
-            className="group block rounded-xl border border-slate-200 bg-white p-6 transition-colors hover:border-slate-300 hover:bg-slate-50/40 focus:outline-none focus-visible:ring-2 focus-visible:ring-slate-900 focus-visible:ring-offset-2"
+        {!loading && error && (
+          <div
+            role="alert"
+            className="mt-8 flex items-start gap-2.5 rounded-lg border border-rose-200 bg-rose-50/60 p-4 text-sm text-rose-900"
           >
-            <div className="border-b border-slate-200 pb-3">
-              <h2 className="text-base font-semibold tracking-tight text-slate-950 group-hover:text-slate-900">
-                COMPSCI 2GA3
-              </h2>
-              <p className="mt-0.5 text-xs text-slate-500">
-                Introduction to Computer Architecture
-              </p>
-            </div>
+            <AlertCircle
+              className="mt-0.5 h-4 w-4 shrink-0 text-rose-700"
+              aria-hidden="true"
+            />
+            <span>{error}</span>
+          </div>
+        )}
 
-            {loading && (
-              <div
-                className="mt-5 space-y-5"
-                aria-busy="true"
-                aria-label="Loading course chapters"
+        {!loading && !error && courses.length === 0 && (
+          <div className="mt-8 rounded-xl border border-slate-200 bg-white p-8 text-center">
+            <p className="text-sm text-slate-600">No courses available yet.</p>
+          </div>
+        )}
+
+        <div className="mt-8 grid grid-cols-1 gap-8 md:grid-cols-2">
+          {loading && (
+            <>
+              <CourseCardSkeleton />
+              <CourseCardSkeleton />
+            </>
+          )}
+
+          {!loading &&
+            !error &&
+            courses.map((course) => (
+              <Link
+                key={course.id}
+                href={`/courses/${course.slug}`}
+                className="group block rounded-xl border border-slate-200 bg-white p-6 transition-colors hover:border-slate-300 hover:bg-slate-50/40 focus:outline-none focus-visible:ring-2 focus-visible:ring-slate-900 focus-visible:ring-offset-2"
               >
-                {Array.from({ length: 6 }).map((_, idx) => (
-                  <div key={idx} className="flex items-center gap-4">
-                    <div className="h-10 w-10 shrink-0 rounded-full bg-slate-200" />
-                    <div className="flex-1 space-y-2">
-                      <div className="h-4 w-48 rounded bg-slate-200" />
-                      <div className="h-3 w-24 rounded bg-slate-100" />
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
+                <div className="border-b border-slate-200 pb-3">
+                  <h2 className="text-base font-semibold tracking-tight text-slate-950 group-hover:text-slate-900">
+                    {course.code}
+                  </h2>
+                  <p className="mt-0.5 text-xs text-slate-500">
+                    {course.title}
+                  </p>
+                </div>
 
-            {!loading && error && (
-              <div
-                role="alert"
-                className="mt-5 flex items-start gap-2.5 rounded-lg border border-rose-200 bg-rose-50/60 p-3.5 text-sm text-rose-900"
-              >
-                <AlertCircle
-                  className="mt-0.5 h-4 w-4 shrink-0 text-rose-700"
-                  aria-hidden="true"
-                />
-                <span>{error}</span>
-              </div>
-            )}
+                {course.chapters.length === 0 ? (
+                  <p className="mt-5 text-sm text-slate-600">
+                    No chapters available yet.
+                  </p>
+                ) : (
+                  <ol className="relative mt-5 space-y-5">
+                    {course.chapters.map((chapter, idx) => {
+                      const isLast = idx === course.chapters.length - 1;
+                      const showProgress =
+                        chapter.masteredFlashcards > 0 ||
+                        chapter.flashcardsMastered;
 
-            {!loading && !error && chapters.length === 0 && (
-              <p className="mt-5 text-sm text-slate-600">
-                No chapters available yet.
-              </p>
-            )}
-
-            {!loading && !error && chapters.length > 0 && (
-              <ol className="relative mt-5 space-y-5">
-                {chapters.map((chapter, idx) => {
-                  const isLast = idx === chapters.length - 1;
-                  const showProgress =
-                    chapter.masteredFlashcards > 0 || chapter.flashcardsMastered;
-
-                  return (
-                    <li
-                      key={chapter.id}
-                      className="relative flex items-center gap-4"
-                    >
-                      {!isLast && (
-                        <span
-                          aria-hidden="true"
-                          className="absolute left-5 top-10 h-[calc(100%-0.5rem)] w-px -translate-x-1/2 bg-slate-200"
-                        />
-                      )}
-
-                      <CourseNodeCircle chapter={chapter} />
-
-                      <div className="min-w-0 flex-1">
-                        <p
-                          className={[
-                            "truncate text-sm font-medium",
-                            chapter.isUnlocked
-                              ? "text-slate-900"
-                              : "text-slate-500",
-                          ].join(" ")}
+                      return (
+                        <li
+                          key={chapter.id}
+                          className="relative flex items-center gap-4"
                         >
-                          {chapter.title}
-                        </p>
-                        {showProgress && (
-                          <p className="mt-0.5 font-mono text-xs tabular-nums text-slate-500">
-                            {chapter.masteredFlashcards} /{" "}
-                            {chapter.totalFlashcards} completed
-                          </p>
-                        )}
-                      </div>
-                    </li>
-                  );
-                })}
-              </ol>
-            )}
-          </Link>
+                          {!isLast && (
+                            <span
+                              aria-hidden="true"
+                              className="absolute left-5 top-10 h-[calc(100%-0.5rem)] w-px -translate-x-1/2 bg-slate-200"
+                            />
+                          )}
+
+                          <CourseNodeCircle chapter={chapter} />
+
+                          <div className="min-w-0 flex-1">
+                            <p
+                              className={[
+                                "truncate text-sm font-medium",
+                                chapter.isUnlocked
+                                  ? "text-slate-900"
+                                  : "text-slate-500",
+                              ].join(" ")}
+                            >
+                              {chapter.title}
+                            </p>
+                            {showProgress && (
+                              <p className="mt-0.5 font-mono text-xs tabular-nums text-slate-500">
+                                {chapter.masteredFlashcards} /{" "}
+                                {chapter.totalFlashcards} completed
+                              </p>
+                            )}
+                          </div>
+                        </li>
+                      );
+                    })}
+                  </ol>
+                )}
+              </Link>
+            ))}
         </div>
       </main>
     </div>

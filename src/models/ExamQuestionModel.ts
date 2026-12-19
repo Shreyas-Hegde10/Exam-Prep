@@ -10,6 +10,7 @@ import type { MediaItemModel } from "./MediaItemModel";
 export interface ExamQuestionModelInit {
   id: number;
   chapterId: number;
+  courseId?: number;
   orderIndex: number;
   slug: string;
   promptMarkdown: string;
@@ -32,6 +33,7 @@ export interface ExamQuestionModelInit {
 export class ExamQuestionModel {
   private _id: number = 1;
   private _chapterId: number = 1;
+  private _courseId: number = 1;
   private _orderIndex: number = 0;
   private _slug: string = "";
   private _promptMarkdown: string = "";
@@ -50,6 +52,7 @@ export class ExamQuestionModel {
   constructor(params: ExamQuestionModelInit) {
     this.id = params.id;
     this.chapterId = params.chapterId;
+    this.courseId = params.courseId ?? 1;
     this.orderIndex = params.orderIndex;
     this.slug = params.slug;
     this.promptMarkdown = params.promptMarkdown;
@@ -83,6 +86,17 @@ export class ExamQuestionModel {
       throw new Error("ExamQuestionModel chapterId must be a positive integer.");
     }
     this._chapterId = value;
+  }
+
+  get courseId(): number {
+    return this._courseId;
+  }
+
+  set courseId(value: number) {
+    if (!Number.isInteger(value) || value <= 0) {
+      throw new Error("ExamQuestionModel courseId must be a positive integer.");
+    }
+    this._courseId = value;
   }
 
   get orderIndex(): number {

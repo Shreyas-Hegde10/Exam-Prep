@@ -275,17 +275,22 @@ export async function getLatestExamAttemptsForChapter(
 
 export function toChapterMeta(row: {
   id: number;
+  courseSlug?: string;
   chapterNumber: number;
   title: string;
   isUnlocked: boolean;
+  examUnlocked?: boolean;
   flashcardsMastered: boolean;
   examCompleted: boolean;
 }): ChapterMeta {
   return {
     id: row.id,
+    courseSlug: row.courseSlug ?? "2ga3",
     chapterNumber: row.chapterNumber,
     title: row.title,
     isUnlocked: row.isUnlocked,
+    examUnlocked:
+      row.examUnlocked ?? Boolean(row.flashcardsMastered || row.examCompleted),
     flashcardsMastered: row.flashcardsMastered,
     examCompleted: row.examCompleted,
   };

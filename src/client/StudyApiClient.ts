@@ -1,6 +1,8 @@
 import type {
   ChapterSummary,
   ChaptersResponse,
+  CourseSummary,
+  CoursesResponse,
   CumulativeExamMode,
   CumulativeExamResponse,
   ExamCompleteResponse,
@@ -72,26 +74,54 @@ export class StudyApiClient {
   }
 
   /**
-   * Fetches the ordered syllabus chapter summaries (`GET /api/chapters`).
+   * Fetches all available courses with their nested chapter summaries (`GET /api/courses`).
    */
-  public async getChapters(signal?: AbortSignal): Promise<ChapterSummary[]> {
-    const data = await this.getJson<ChaptersResponse>(
-      "/api/chapters",
-      "Failed to load chapters",
+  public async getCourses(signal?: AbortSignal): Promise<CourseSummary[]> {
+    const data = await this.getJson<CoursesResponse>(
+      "/api/courses",
+      "Failed to load courses",
       signal
     );
+    return Array.isArray(data.courses) ? data.courses : [];
+  }
+
+  /**
+   * Fetches the course metadata and ordered syllabus chapter summaries (`GET /api/chapters?course=...`).
+   */
+  public async getCourseSyllabus(
+    courseSlug = "2ga3",
+    signal?: AbortSignal
+  ): Promise<ChaptersResponse> {
+    const query = encodeURIComponent(courseSlug);
+    return this.getJson<ChaptersResponse>(
+      `/api/chapters?course=${query}`,
+      "Failed to load course syllabus",
+      signal
+    );
+  }
+
+  /**
+   * Fetches the ordered syllabus chapter summaries for a course (`GET /api/chapters?course=...`).
+   */
+  public async getChapters(
+    courseSlug = "2ga3",
+    signal?: AbortSignal
+  ): Promise<ChapterSummary[]> {
+    const data = await this.getCourseSyllabus(courseSlug, signal);
     return Array.isArray(data.chapters) ? data.chapters : [];
   }
 
   /**
-   * Fetches the flashcard study workspace for a chapter (`GET /api/chapters/[n]/flashcards`).
+   * Fetches the flashcard study workspace for a chapter (`GET /api/chapters/[n]/flashcards?course=...`).
    */
   public async getChapterFlashcards(
     chapterNumber: number,
-    signal?: AbortSignal
+    signal?: AbortSignal,
+    courseSlug = "2ga3"
   ): Promise<FlashcardWorkspaceResponse> {
+    const query = encodeURIComponent(courseSlug);
     return this.getJson<FlashcardWorkspaceResponse>(
-      `/api/chapters/${chapterNumber}/flashcards`,
+      `/api/chapters/${chapterNumber}/flashcards?course=${query}`,
       "Failed to load chapter flashcards",
       signal
     );
@@ -111,14 +141,16 @@ export class StudyApiClient {
   }
 
   /**
-   * Fetches the chapter sample exam workspace (`GET /api/chapters/[n]/exam`).
+   * Fetches the chapter sample exam workspace (`GET /api/chapters/[n]/exam?course=...`).
    */
   public async getChapterExam(
     chapterNumber: number,
-    signal?: AbortSignal
+    signal?: AbortSignal,
+    courseSlug = "2ga3"
   ): Promise<ExamWorkspaceResponse> {
+    const query = encodeURIComponent(courseSlug);
     return this.getJson<ExamWorkspaceResponse>(
-      `/api/chapters/${chapterNumber}/exam`,
+      `/api/chapters/${chapterNumber}/exam?course=${query}`,
       "Failed to load chapter exam",
       signal
     );
@@ -138,13 +170,15 @@ export class StudyApiClient {
   }
 
   /**
-   * Marks a chapter exam as complete and retrieves the score breakdown (`POST /api/chapters/[n]/exam/complete`).
+   * Marks a chapter exam as complete and retrieves the score breakdown (`POST /api/chapters/[n]/exam/complete?course=...`).
    */
   public async completeChapterExam(
-    chapterNumber: number
+    chapterNumber: number,
+    courseSlug = "2ga3"
   ): Promise<ExamCompleteResponse> {
+    const query = encodeURIComponent(courseSlug);
     const response = await fetch(
-      this.buildUrl(`/api/chapters/${chapterNumber}/exam/complete`),
+      this.buildUrl(`/api/chapters/${chapterNumber}/exam/complete?course=${query}`),
       {
         method: "POST",
         cache: "no-store",
@@ -164,15 +198,17 @@ export class StudyApiClient {
   }
 
   /**
-   * Fetches the cumulative final exam questions (`GET /api/exam/cumulative?mode=...`).
+   * Fetches the cumulative final exam questions (`GET /api/exam/cumulative?mode=...&course=...`).
    */
   public async getCumulativeExam(
     mode: CumulativeExamMode,
-    signal?: AbortSignal
+    signal?: AbortSignal,
+    courseSlug = "2ga3"
   ): Promise<CumulativeExamResponse> {
-    const query = encodeURIComponent(mode);
+    const modeQuery = encodeURIComponent(mode);
+    const courseQuery = encodeURIComponent(courseSlug);
     return this.getJson<CumulativeExamResponse>(
-      `/api/exam/cumulative?mode=${query}`,
+      `/api/exam/cumulative?mode=${modeQuery}&course=${courseQuery}`,
       "Failed to load cumulative exam",
       signal
     );

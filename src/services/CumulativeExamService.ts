@@ -7,7 +7,7 @@ import type {
   GradeCumulativeResponse,
 } from "@/lib/types";
 import { ExamAttemptModel } from "@/models";
-import type { ExamRepository } from "@/repositories";
+import type { CourseRepository, ExamRepository } from "@/repositories";
 import type { SemanticGrader } from "@/services/ai";
 
 /**
@@ -46,6 +46,7 @@ export type GradeCumulativeServiceResult =
  */
 export class CumulativeExamService {
   private _dbManager: DatabaseManager;
+  private _courseRepo: CourseRepository;
   private _examRepo: ExamRepository;
   private _grader: SemanticGrader;
   private _weightedSlugs: readonly string[];
@@ -58,10 +59,12 @@ export class CumulativeExamService {
    */
   constructor(
     dbManager: DatabaseManager,
+    courseRepo: CourseRepository,
     examRepo: ExamRepository,
     grader: SemanticGrader
   ) {
     this._dbManager = dbManager;
+    this._courseRepo = courseRepo;
     this._examRepo = examRepo;
     this._grader = grader;
     this._weightedSlugs = WEIGHTED_FINAL_SLUGS;
@@ -76,6 +79,14 @@ export class CumulativeExamService {
 
   public set dbManager(value: DatabaseManager) {
     this._dbManager = value;
+  }
+
+  public get courseRepo(): CourseRepository {
+    return this._courseRepo;
+  }
+
+  public set courseRepo(value: CourseRepository) {
+    this._courseRepo = value;
   }
 
   public get examRepo(): ExamRepository {
@@ -160,21 +171,34 @@ export class CumulativeExamService {
   }
 
   /**
-   * Fetches Chapters 1–5 questions inside `runAsUser(userId, ...)`, assigns
-   * topic sections, filters/orders by `_weightedSlugs` when `mode === "weighted"`
-   * (falling back to all if custom seeds differ), and returns `CumulativeExamResponse`.
+   * Fetches Chapters 1–5 questions for a course inside `runAsUser(userId, ...)`,
+   * assigns topic sections, filters/orders by `_weightedSlugs` when
+   * `mode === "weighted"` (falling back to all if custom seeds differ), and
+   * returns `CumulativeExamResponse` (or `null` if the course is missing or
+   * does not have a cumulative exam).
    */
   public async getCumulativeExam(
     mode: CumulativeExamMode,
-    userId: string
-  ): Promise<CumulativeExamResponse> {
-    const models = await this._dbManager.runAsUser(userId, (tx) =>
-      this._examRepo.findQuestionsInChapterRange(
+    userId: string,
+    courseSlug = "2ga3"
+  ): Promise<CumulativeExamResponse | null> {
+    const models = await this._dbManager.runAsUser(userId, async (tx) => {
+      const course = await this._courseRepo.findBySlug(courseSlug, tx);
+      if (!course || !course.hasCumulativeExam) {
+        return null;
+      }
+
+      return this._examRepo.findQuestionsInChapterRange(
+        course.id,
         this._minChapter,
         this._maxChapter,
         tx
-      )
-    );
+      );
+    });
+
+    if (models === null) {
+      return null;
+    }
 
     const allQuestions: CumulativeExamQuestionItem[] = models.map((model) => {
       model.topicSection = this.resolveTopicSection(

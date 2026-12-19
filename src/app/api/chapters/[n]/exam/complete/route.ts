@@ -5,11 +5,14 @@ interface RouteParams {
 }
 
 export async function POST(
-  _request: Request,
+  request: Request,
   context: RouteParams
 ): Promise<Response> {
   const { authService, httpHelper, chapterExamService } =
     ServiceContainer.getInstance();
+
+  const courseSlug =
+    new URL(request.url).searchParams.get("course")?.trim() || "2ga3";
 
   let chapterNumber: number | null = null;
   try {
@@ -23,7 +26,8 @@ export async function POST(
 
     const result = await chapterExamService.completeExam(
       chapterNumber,
-      user.id
+      user.id,
+      courseSlug
     );
     if (!result) {
       return httpHelper.jsonError(`Chapter ${chapterNumber} not found.`, 404);
@@ -35,7 +39,10 @@ export async function POST(
     if (authResponse) {
       return authResponse;
     }
-    console.error({ chapterNumber, error }, "Failed to complete chapter exam");
+    console.error(
+      { courseSlug, chapterNumber, error },
+      "Failed to complete chapter exam"
+    );
     return httpHelper.jsonError("Failed to complete chapter exam.", 500);
   }
 }

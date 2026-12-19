@@ -1,0 +1,10 @@
+{
+  "slug": "2c03",
+  "code": "COMPSCI 2C03",
+  "title": "Data Structures and Algorithms",
+  "description": "Master algorithm design, complexity analysis, sorting, dictionaries, and graph algorithms. All modules and chapter exams are unlocked from the start.",
+  "hasCumulativeExam": false,
+  "unlockAllChapters": true,
+  "unlockAllExams": true,
+  "displayOrder": 2
+}

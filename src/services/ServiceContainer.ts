@@ -3,6 +3,7 @@ import { AuthService } from "@/lib/auth";
 import { HttpContextHelper } from "@/lib/http/HttpContextHelper";
 import {
   ChapterRepository,
+  CourseRepository,
   ExamRepository,
   MicroconceptRepository,
 } from "@/repositories";
@@ -26,6 +27,7 @@ export class ServiceContainer {
   private _httpHelper: HttpContextHelper;
   private _embeddingClient: GeminiEmbeddingClient;
   private _grader: SemanticGrader;
+  private _courseRepo: CourseRepository;
   private _chapterRepo: ChapterRepository;
   private _microconceptRepo: MicroconceptRepository;
   private _examRepo: ExamRepository;
@@ -44,30 +46,35 @@ export class ServiceContainer {
     this._embeddingClient = new GeminiEmbeddingClient();
     this._grader = new SemanticGrader(this._embeddingClient);
 
+    this._courseRepo = new CourseRepository(this._dbManager);
     this._chapterRepo = new ChapterRepository(this._dbManager);
     this._microconceptRepo = new MicroconceptRepository(this._dbManager);
     this._examRepo = new ExamRepository(this._dbManager);
 
     this._chapterService = new ChapterService(
       this._dbManager,
+      this._courseRepo,
       this._chapterRepo,
       this._microconceptRepo,
       this._examRepo
     );
     this._flashcardService = new FlashcardService(
       this._dbManager,
+      this._courseRepo,
       this._chapterRepo,
       this._microconceptRepo,
       this._grader
     );
     this._chapterExamService = new ChapterExamService(
       this._dbManager,
+      this._courseRepo,
       this._chapterRepo,
       this._examRepo,
       this._grader
     );
     this._cumulativeExamService = new CumulativeExamService(
       this._dbManager,
+      this._courseRepo,
       this._examRepo,
       this._grader
     );
@@ -111,6 +118,14 @@ export class ServiceContainer {
 
   public set grader(value: SemanticGrader) {
     this._grader = value;
+  }
+
+  public get courseRepo(): CourseRepository {
+    return this._courseRepo;
+  }
+
+  public set courseRepo(value: CourseRepository) {
+    this._courseRepo = value;
   }
 
   public get chapterRepo(): ChapterRepository {

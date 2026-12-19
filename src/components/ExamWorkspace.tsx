@@ -29,9 +29,20 @@ import {
 const apiClient = new StudyApiClient();
 const markdownHelper = new MarkdownContentHelper();
 
-export default function ExamWorkspace() {
-  const params = useParams<{ n: string }>();
+export interface ExamWorkspaceProps {
+  courseSlug?: string;
+}
+
+export default function ExamWorkspace({
+  courseSlug: courseSlugProp,
+}: ExamWorkspaceProps = {}) {
+  const params = useParams<{ courseSlug?: string | string[]; n: string }>();
+  const rawCourseSlug = courseSlugProp ?? params?.courseSlug;
+  const courseSlug =
+    (Array.isArray(rawCourseSlug) ? rawCourseSlug[0] : rawCourseSlug)?.trim() ||
+    "2ga3";
   const chapterNumber = markdownHelper.parseChapterNumberParam(params?.n);
+  const syllabusHref = `/courses/${courseSlug}`;
 
   const [loading, setLoading] = useState<boolean>(true);
   const [loadError, setLoadError] = useState<{
@@ -52,7 +63,7 @@ export default function ExamWorkspace() {
   const [isCompleting, setIsCompleting] = useState<boolean>(false);
   const [completionError, setCompletionError] = useState<string | null>(null);
 
-  const loadedChapterRef = useRef<number | null>(null);
+  const loadedChapterRef = useRef<string | null>(null);
   const isCompletedRef = useRef<boolean>(false);
 
   const {
@@ -69,7 +80,11 @@ export default function ExamWorkspace() {
   const fetchExam = useCallback(
     async (targetChapter: number, signal?: AbortSignal) => {
       try {
-        const data = await apiClient.getChapterExam(targetChapter, signal);
+        const data = await apiClient.getChapterExam(
+          targetChapter,
+          signal,
+          courseSlug
+        );
         const nextSession = new ExamSessionController();
         const access = nextSession.loadFromWorkspace(data);
 
@@ -87,13 +102,13 @@ export default function ExamWorkspace() {
             title: "Flashcard Mastery Required",
             message: `Master all flashcards in Chapter ${targetChapter} before starting the Chapter ${targetChapter} Sample Exam.`,
             canRetry: false,
-            studyHref: `/chapter/${targetChapter}/study`,
+            studyHref: `/courses/${courseSlug}/chapter/${targetChapter}/study`,
             studyLabel: `Study Chapter ${targetChapter} Flashcards`,
           });
           return;
         }
 
-        loadedChapterRef.current = targetChapter;
+        loadedChapterRef.current = `${courseSlug}:${targetChapter}`;
         isCompletedRef.current = false;
         setLoadError(null);
         setSession(nextSession.clone());
@@ -126,7 +141,7 @@ export default function ExamWorkspace() {
         }
       }
     },
-    []
+    [courseSlug]
   );
 
   useEffect(() => {
@@ -137,7 +152,7 @@ export default function ExamWorkspace() {
     // Preserve in-progress exam question/draft across Next.js <Activity> hide/show,
     // but reset to a fresh exam if the previous attempt was already completed.
     if (
-      loadedChapterRef.current === chapterNumber &&
+      loadedChapterRef.current === `${courseSlug}:${chapterNumber}` &&
       !isCompletedRef.current
     ) {
       return;
@@ -148,7 +163,7 @@ export default function ExamWorkspace() {
     return () => {
       controller.abort();
     };
-  }, [chapterNumber, fetchExam]);
+  }, [chapterNumber, courseSlug, fetchExam]);
 
   const handleReloadExam = useCallback(() => {
     if (chapterNumber === null) {
@@ -177,6 +192,7 @@ export default function ExamWorkspace() {
 
     try {
       const result = await apiClient.gradeExamQuestion({
+        courseSlug,
         examChapterNumber: chapterNumber,
         questionId: currentQuestion.id,
         userAnswer: answerText,
@@ -199,7 +215,7 @@ export default function ExamWorkspace() {
     } finally {
       setIsSubmitting(false);
     }
-  }, [answerText, chapterNumber, currentQuestion, isSubmitting]);
+  }, [answerText, chapterNumber, courseSlug, currentQuestion, isSubmitting]);
 
   const handleCompleteExam = useCallback(async () => {
     if (chapterNumber === null || isCompleting) {
@@ -210,7 +226,10 @@ export default function ExamWorkspace() {
     setCompletionError(null);
 
     try {
-      const result = await apiClient.completeChapterExam(chapterNumber);
+      const result = await apiClient.completeChapterExam(
+        chapterNumber,
+        courseSlug
+      );
       isCompletedRef.current = true;
       setSession((prev) => {
         const next = prev.clone();
@@ -226,7 +245,7 @@ export default function ExamWorkspace() {
     } finally {
       setIsCompleting(false);
     }
-  }, [chapterNumber, isCompleting]);
+  }, [chapterNumber, courseSlug, isCompleting]);
 
   const handleContinue = useCallback(() => {
     const next = session.clone();
@@ -246,6 +265,7 @@ export default function ExamWorkspace() {
       <WorkspaceStateCard
         title="Invalid Chapter"
         description="The requested chapter number is not valid. Choose a chapter from the syllabus."
+        secondaryHref={syllabusHref}
       />
     );
   }
@@ -272,7 +292,7 @@ export default function ExamWorkspace() {
         tone={loadError.canRetry ? "error" : "default"}
         actionLabel={loadError.canRetry ? "Retry" : undefined}
         onAction={loadError.canRetry ? handleReloadExam : undefined}
-        secondaryHref={loadError.studyHref ?? "/courses/2ga3"}
+        secondaryHref={loadError.studyHref ?? syllabusHref}
         secondaryLabel={loadError.studyLabel ?? "Back to Syllabus"}
       />
     );
@@ -288,7 +308,7 @@ export default function ExamWorkspace() {
         <div className="mx-auto flex w-full max-w-4xl flex-wrap items-center justify-between gap-3 px-4 py-4 sm:px-6">
           <div className="flex min-w-0 items-center gap-3">
             <Link
-              href="/courses/2ga3"
+              href={syllabusHref}
               className="inline-flex items-center gap-1.5 rounded-md border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-50 hover:text-slate-950 focus:outline-none focus-visible:ring-2 focus-visible:ring-slate-900"
             >
               <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
@@ -436,7 +456,7 @@ export default function ExamWorkspace() {
               <div className="mt-8 flex flex-wrap items-center gap-3 border-t border-slate-200 pt-6">
                 {summary.unlockedChapterNumber !== null && (
                   <Link
-                    href={`/chapter/${summary.unlockedChapterNumber}/study`}
+                    href={`/courses/${courseSlug}/chapter/${summary.unlockedChapterNumber}/study`}
                     className="inline-flex items-center gap-2 rounded-lg bg-slate-900 px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-slate-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-slate-900 focus-visible:ring-offset-2"
                   >
                     <span>
@@ -447,7 +467,7 @@ export default function ExamWorkspace() {
                 )}
 
                 <Link
-                  href="/courses/2ga3"
+                  href={syllabusHref}
                   className="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm font-medium text-slate-900 transition-colors hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-slate-900"
                 >
                   <ArrowLeft className="h-4 w-4" aria-hidden="true" />
@@ -471,6 +491,7 @@ export default function ExamWorkspace() {
             description={`No sample exam questions are available for Chapter ${chapterNumber}.`}
             actionLabel="Reload"
             onAction={handleReloadExam}
+            secondaryHref={syllabusHref}
           />
         ) : (
           <article className="rounded-xl border border-slate-200 bg-white">

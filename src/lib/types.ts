@@ -12,11 +12,25 @@ export const mediaItemSchema = z.object({
   caption: z.string().optional(),
 });
 
+export interface CourseMeta {
+  id: number;
+  slug: string;
+  code: string;
+  title: string;
+  description: string;
+  hasCumulativeExam: boolean;
+  unlockAllChapters: boolean;
+  unlockAllExams: boolean;
+  displayOrder: number;
+}
+
 export interface ChapterMeta {
   id: number;
+  courseSlug: string;
   chapterNumber: number;
   title: string;
   isUnlocked: boolean;
+  examUnlocked: boolean;
   flashcardsMastered: boolean;
   examCompleted: boolean;
 }
@@ -28,7 +42,16 @@ export interface ChapterSummary extends ChapterMeta {
   examScorePercent: number | null;
 }
 
+export interface CourseSummary extends CourseMeta {
+  chapters: ChapterSummary[];
+}
+
+export interface CoursesResponse {
+  courses: CourseSummary[];
+}
+
 export interface ChaptersResponse {
+  course: CourseMeta;
   chapters: ChapterSummary[];
 }
 
@@ -140,6 +163,7 @@ export const gradeFlashcardRequestSchema = z.object({
 export type GradeFlashcardRequest = z.infer<typeof gradeFlashcardRequestSchema>;
 
 export const gradeExamRequestSchema = z.object({
+  courseSlug: z.string().min(1).default("2ga3"),
   examChapterNumber: z.number().int().positive(),
   questionId: z.number().int().positive(),
   userAnswer: z.string(),

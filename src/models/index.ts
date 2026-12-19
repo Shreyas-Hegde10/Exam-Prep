@@ -1,4 +1,5 @@
 export { MediaItemModel } from "./MediaItemModel";
+export { CourseModel, type CourseModelInit } from "./CourseModel";
 export { ChapterModel, type ChapterModelInit } from "./ChapterModel";
 export {
   MicroconceptModel,

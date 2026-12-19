@@ -51,6 +51,7 @@ export class ExamRepository {
       .select({
         id: examQuestions.id,
         chapterId: examQuestions.chapterId,
+        courseId: chapters.courseId,
         orderIndex: examQuestions.orderIndex,
         slug: examQuestions.slug,
         promptMarkdown: examQuestions.promptMarkdown,
@@ -73,6 +74,7 @@ export class ExamRepository {
     return new ExamQuestionModel({
       id: row.id,
       chapterId: row.chapterId,
+      courseId: row.courseId,
       orderIndex: row.orderIndex,
       slug: row.slug,
       promptMarkdown: row.promptMarkdown,
@@ -131,10 +133,12 @@ export class ExamRepository {
   }
 
   /**
-   * Fetches all exam questions across a chapter range (e.g., Chapters 1–5 for
-   * the cumulative exam), ordered by `chapter_number, order_index, id`.
+   * Fetches all exam questions for a course across a chapter range (e.g.,
+   * Chapters 1–5 for the cumulative exam), ordered by
+   * `chapter_number, order_index, id`.
    */
   public async findQuestionsInChapterRange(
+    courseId: number,
     minChapter: number,
     maxChapter: number,
     tx?: DbExecutor
@@ -144,6 +148,7 @@ export class ExamRepository {
       .select({
         id: examQuestions.id,
         chapterId: examQuestions.chapterId,
+        courseId: chapters.courseId,
         orderIndex: examQuestions.orderIndex,
         slug: examQuestions.slug,
         promptMarkdown: examQuestions.promptMarkdown,
@@ -158,6 +163,7 @@ export class ExamRepository {
       .innerJoin(chapters, eq(examQuestions.chapterId, chapters.id))
       .where(
         and(
+          eq(chapters.courseId, courseId),
           gte(chapters.chapterNumber, minChapter),
           lte(chapters.chapterNumber, maxChapter)
         )
@@ -173,6 +179,7 @@ export class ExamRepository {
         new ExamQuestionModel({
           id: row.id,
           chapterId: row.chapterId,
+          courseId: row.courseId,
           orderIndex: row.orderIndex,
           slug: row.slug,
           promptMarkdown: row.promptMarkdown,
@@ -228,12 +235,13 @@ export class ExamRepository {
   }
 
   /**
-   * Queries `exam_attempts` for a user's chapter exam ordered newest-first and
-   * deduplicates to the latest attempt per `questionId`.
+   * Queries `exam_attempts` for a user's chapter exam within a course ordered
+   * newest-first and deduplicates to the latest attempt per `questionId`.
    */
   public async findLatestAttemptsForChapter(
     examChapterNumber: number,
     userId: string,
+    courseId: number,
     tx?: DbExecutor
   ): Promise<ExamAttemptModel[]> {
     const client: DbExecutor = tx ?? this._dbManager.db;
@@ -254,7 +262,8 @@ export class ExamRepository {
       .where(
         and(
           eq(examAttempts.examChapterNumber, examChapterNumber),
-          eq(examAttempts.userId, userId)
+          eq(examAttempts.userId, userId),
+          eq(chapters.courseId, courseId)
         )
       )
       .orderBy(desc(examAttempts.id));
@@ -284,12 +293,13 @@ export class ExamRepository {
   }
 
   /**
-   * Returns active carry-over questions for the user with
+   * Returns active carry-over questions for the user within a course with
    * `origin_chapter_number < chapterNumber` for exam delivery.
    */
   public async findActiveCarryoverBeforeChapter(
     chapterNumber: number,
     userId: string,
+    courseId: number,
     tx?: DbExecutor
   ): Promise<ExamQuestionModel[]> {
     const client: DbExecutor = tx ?? this._dbManager.db;
@@ -297,6 +307,7 @@ export class ExamRepository {
       .select({
         id: examQuestions.id,
         chapterId: examQuestions.chapterId,
+        courseId: chapters.courseId,
         orderIndex: examQuestions.orderIndex,
         slug: examQuestions.slug,
         promptMarkdown: examQuestions.promptMarkdown,
@@ -308,10 +319,12 @@ export class ExamRepository {
       })
       .from(carryoverQueue)
       .innerJoin(examQuestions, eq(carryoverQueue.questionId, examQuestions.id))
+      .innerJoin(chapters, eq(examQuestions.chapterId, chapters.id))
       .where(
         and(
           eq(carryoverQueue.userId, userId),
           eq(carryoverQueue.status, "active"),
+          eq(chapters.courseId, courseId),
           lt(carryoverQueue.originChapterNumber, chapterNumber)
         )
       )
@@ -326,6 +339,7 @@ export class ExamRepository {
         new ExamQuestionModel({
           id: row.id,
           chapterId: row.chapterId,
+          courseId: row.courseId,
           orderIndex: row.orderIndex,
           slug: row.slug,
           promptMarkdown: row.promptMarkdown,
@@ -340,12 +354,13 @@ export class ExamRepository {
   }
 
   /**
-   * Returns active carry-over questions for the user with
+   * Returns active carry-over questions for the user within a course with
    * `origin_chapter_number <= chapterNumber` queued for the next chapter.
    */
   public async findActiveCarryoverUpToChapter(
     chapterNumber: number,
     userId: string,
+    courseId: number,
     tx?: DbExecutor
   ): Promise<CarryoverQueuedQuestion[]> {
     const client: DbExecutor = tx ?? this._dbManager.db;
@@ -358,10 +373,12 @@ export class ExamRepository {
       })
       .from(carryoverQueue)
       .innerJoin(examQuestions, eq(carryoverQueue.questionId, examQuestions.id))
+      .innerJoin(chapters, eq(examQuestions.chapterId, chapters.id))
       .where(
         and(
           eq(carryoverQueue.userId, userId),
           eq(carryoverQueue.status, "active"),
+          eq(chapters.courseId, courseId),
           lte(carryoverQueue.originChapterNumber, chapterNumber)
         )
       )

@@ -1,19 +1,27 @@
-import type { DatabaseManager } from "@/db/DatabaseManager";
-import type { ChapterSummary, ChaptersResponse } from "@/lib/types";
-import { ExamScoreBreakdownModel } from "@/models";
+import type { DatabaseManager, DbExecutor } from "@/db/DatabaseManager";
+import type {
+  ChaptersResponse,
+  ChapterSummary,
+  CoursesResponse,
+  CourseSummary,
+} from "@/lib/types";
+import { type CourseModel, ExamScoreBreakdownModel } from "@/models";
 import type {
   ChapterRepository,
+  CourseRepository,
   ExamRepository,
   MicroconceptRepository,
 } from "@/repositories";
 
 /**
- * Orchestrates syllabus dashboard retrieval by combining chapter metadata,
- * flashcard mastery statistics, exam question counts, and completed exam score
- * percentages inside a user-scoped RLS transaction against PostgreSQL.
+ * Orchestrates syllabus dashboard retrieval by combining course metadata,
+ * chapter metadata, flashcard mastery statistics, exam question counts, and
+ * completed exam score percentages inside a user-scoped RLS transaction
+ * against PostgreSQL.
  */
 export class ChapterService {
   private _dbManager: DatabaseManager;
+  private _courseRepo: CourseRepository;
   private _chapterRepo: ChapterRepository;
   private _microconceptRepo: MicroconceptRepository;
   private _examRepo: ExamRepository;
@@ -23,11 +31,13 @@ export class ChapterService {
    */
   constructor(
     dbManager: DatabaseManager,
+    courseRepo: CourseRepository,
     chapterRepo: ChapterRepository,
     microconceptRepo: MicroconceptRepository,
     examRepo: ExamRepository
   ) {
     this._dbManager = dbManager;
+    this._courseRepo = courseRepo;
     this._chapterRepo = chapterRepo;
     this._microconceptRepo = microconceptRepo;
     this._examRepo = examRepo;
@@ -39,6 +49,14 @@ export class ChapterService {
 
   public set dbManager(value: DatabaseManager) {
     this._dbManager = value;
+  }
+
+  public get courseRepo(): CourseRepository {
+    return this._courseRepo;
+  }
+
+  public set courseRepo(value: CourseRepository) {
+    this._courseRepo = value;
   }
 
   public get chapterRepo(): ChapterRepository {
@@ -66,47 +84,108 @@ export class ChapterService {
   }
 
   /**
-   * Runs `findAllOrdered()`, `getChapterFlashcardStats()`, and
-   * `countQuestionsByChapter()` sequentially inside `runAsUser(userId, ...)`,
-   * attaches completed exam score percentages, and returns `ChaptersResponse`.
+   * Loads all courses ordered by `display_order` along with each course's
+   * chapter summaries for the given user.
    */
-  public async getChaptersSummary(userId: string): Promise<ChaptersResponse> {
+  public async getAllCoursesSummary(userId: string): Promise<CoursesResponse> {
     return this._dbManager.runAsUser(userId, async (tx) => {
-      const chapters = await this._chapterRepo.findAllOrdered(userId, tx);
-      const flashcardStats = await this._microconceptRepo.getChapterFlashcardStats(
+      const courses = await this._courseRepo.findAllOrdered(tx);
+      const flashcardStats =
+        await this._microconceptRepo.getChapterFlashcardStats(userId, tx);
+      const examQuestionCounts =
+        await this._examRepo.countQuestionsByChapter(tx);
+
+      const courseSummaries: CourseSummary[] = [];
+      for (const course of courses) {
+        const chapters = await this.buildCourseChapterSummaries(
+          course,
+          userId,
+          flashcardStats,
+          examQuestionCounts,
+          tx
+        );
+        courseSummaries.push(course.toSummaryDTO(chapters));
+      }
+
+      return { courses: courseSummaries };
+    });
+  }
+
+  /**
+   * Loads a single course by slug and its chapter summaries inside
+   * `runAsUser(userId, ...)`. Returns `null` if the course does not exist.
+   */
+  public async getChaptersSummary(
+    userId: string,
+    courseSlug = "2ga3"
+  ): Promise<ChaptersResponse | null> {
+    return this._dbManager.runAsUser(userId, async (tx) => {
+      const course = await this._courseRepo.findBySlug(courseSlug, tx);
+      if (!course) {
+        return null;
+      }
+
+      const flashcardStats =
+        await this._microconceptRepo.getChapterFlashcardStats(userId, tx);
+      const examQuestionCounts =
+        await this._examRepo.countQuestionsByChapter(tx);
+
+      const summaries = await this.buildCourseChapterSummaries(
+        course,
         userId,
+        flashcardStats,
+        examQuestionCounts,
         tx
       );
-      const examQuestionCounts = await this._examRepo.countQuestionsByChapter(tx);
 
-      const summaries: ChapterSummary[] = [];
-      for (const chapter of chapters) {
-        const fc = flashcardStats.get(chapter.id) ?? { total: 0, mastered: 0 };
-        chapter.totalFlashcards = fc.total;
-        chapter.masteredFlashcards = fc.mastered;
-        chapter.totalExamQuestions = examQuestionCounts.get(chapter.id) ?? 0;
+      return {
+        course: course.toMetaDTO(),
+        chapters: summaries,
+      };
+    });
+  }
 
-        if (chapter.examCompleted) {
-          const latestAttempts =
-            await this._examRepo.findLatestAttemptsForChapter(
-              chapter.chapterNumber,
-              userId,
-              tx
-            );
-          if (latestAttempts.length > 0) {
-            chapter.examScorePercent =
-              ExamScoreBreakdownModel.fromAttempts(latestAttempts).scorePercent;
-          } else {
-            chapter.examScorePercent = null;
-          }
+  private async buildCourseChapterSummaries(
+    course: CourseModel,
+    userId: string,
+    flashcardStats: Map<number, { total: number; mastered: number }>,
+    examQuestionCounts: Map<number, number>,
+    tx: DbExecutor
+  ): Promise<ChapterSummary[]> {
+    const chapters = await this._chapterRepo.findAllOrderedByCourse(
+      course,
+      userId,
+      tx
+    );
+
+    const summaries: ChapterSummary[] = [];
+    for (const chapter of chapters) {
+      const fc = flashcardStats.get(chapter.id) ?? { total: 0, mastered: 0 };
+      chapter.totalFlashcards = fc.total;
+      chapter.masteredFlashcards = fc.mastered;
+      chapter.totalExamQuestions = examQuestionCounts.get(chapter.id) ?? 0;
+
+      if (chapter.examCompleted) {
+        const latestAttempts =
+          await this._examRepo.findLatestAttemptsForChapter(
+            chapter.chapterNumber,
+            userId,
+            course.id,
+            tx
+          );
+        if (latestAttempts.length > 0) {
+          chapter.examScorePercent =
+            ExamScoreBreakdownModel.fromAttempts(latestAttempts).scorePercent;
         } else {
           chapter.examScorePercent = null;
         }
-
-        summaries.push(chapter.toSummaryDTO());
+      } else {
+        chapter.examScorePercent = null;
       }
 
-      return { chapters: summaries };
-    });
+      summaries.push(chapter.toSummaryDTO());
+    }
+
+    return summaries;
   }
 }
