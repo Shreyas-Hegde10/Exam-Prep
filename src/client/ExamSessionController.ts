@@ -118,24 +118,11 @@ export class ExamSessionController {
   }
 
   /**
-   * Hydrates exam questions from an API workspace response and checks chapter
-   * unlock and flashcard mastery preconditions.
+   * Hydrates exam questions from an API workspace response. All chapter exams
+   * are freely accessible without sequential locks.
    */
   public loadFromWorkspace(data: ExamWorkspaceResponse): ExamAccessCheckResult {
     this._chapter = data.chapter;
-
-    if (!data.chapter.isUnlocked) {
-      return { allowed: false, reason: "locked" };
-    }
-
-    if (
-      !data.chapter.examUnlocked &&
-      !data.chapter.flashcardsMastered &&
-      !data.chapter.examCompleted
-    ) {
-      return { allowed: false, reason: "unmastered" };
-    }
-
     this._questions = data.questions;
     this._chapterQuestionCount = data.chapterQuestionCount;
     this._carryoverCount = data.carryoverCount;

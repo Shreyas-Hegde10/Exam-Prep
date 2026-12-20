@@ -10,7 +10,6 @@ import {
   CheckCircle2,
   RefreshCw,
   RotateCcw,
-  Unlock,
   XCircle,
 } from "lucide-react";
 import { McqOptionList } from "@/components/McqOptionList";
@@ -88,27 +87,7 @@ export default function ExamWorkspace({
           courseSlug
         );
         const nextSession = new ExamSessionController();
-        const access = nextSession.loadFromWorkspace(data);
-
-        if (!access.allowed) {
-          setSession(nextSession.clone());
-          if (access.reason === "locked") {
-            setLoadError({
-              title: `Chapter ${targetChapter} is Locked`,
-              message: `Complete Chapter ${Math.max(1, targetChapter - 1)}'s sample exam to unlock Chapter ${targetChapter}.`,
-              canRetry: false,
-            });
-            return;
-          }
-          setLoadError({
-            title: "Flashcard Mastery Required",
-            message: `Master all flashcards in Chapter ${targetChapter} before starting the Chapter ${targetChapter} Sample Exam.`,
-            canRetry: false,
-            studyHref: `/courses/${courseSlug}/chapter/${targetChapter}/study`,
-            studyLabel: `Study Chapter ${targetChapter} Flashcards`,
-          });
-          return;
-        }
+        nextSession.loadFromWorkspace(data);
 
         loadedChapterRef.current = `${courseSlug}:${targetChapter}`;
         isCompletedRef.current = false;
@@ -389,22 +368,13 @@ export default function ExamWorkspace({
                   </p>
                 </div>
 
-                {summary.unlockedChapterNumber !== null ? (
-                  <div className="inline-flex items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3.5 py-2 text-sm font-medium text-emerald-900">
-                    <Unlock className="h-4 w-4 shrink-0" aria-hidden="true" />
-                    <span>
-                      Chapter {summary.unlockedChapterNumber} Unlocked
-                    </span>
-                  </div>
-                ) : (
-                  <div className="inline-flex items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3.5 py-2 text-sm font-medium text-emerald-900">
-                    <CheckCircle2
-                      className="h-4 w-4 shrink-0"
-                      aria-hidden="true"
-                    />
-                    <span>Final Chapter Exam Completed</span>
-                  </div>
-                )}
+                <div className="inline-flex items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3.5 py-2 text-sm font-medium text-emerald-900">
+                  <CheckCircle2
+                    className="h-4 w-4 shrink-0"
+                    aria-hidden="true"
+                  />
+                  <span>Exam Completed</span>
+                </div>
               </div>
 
               <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2">

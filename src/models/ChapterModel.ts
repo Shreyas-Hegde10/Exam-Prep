@@ -202,21 +202,17 @@ export class ChapterModel {
   }
 
   /**
-   * Returns `true` if the chapter is unlocked and the exam is unlocked (either
-   * by course policy, flashcard mastery, or prior exam completion).
+   * All chapters and exams are freely accessible without sequential locks.
    */
   canStartExam(): boolean {
-    return (
-      this._isUnlocked &&
-      (this._examUnlocked || this._flashcardsMastered || this._examCompleted)
-    );
+    return true;
   }
 
   /**
-   * Computes the syllabus badge label (`"Completed - XX%"`, `"Ready"`, or
-   * `"Locked"`) and Tailwind tone classes.
+   * Computes the syllabus badge label (`"Completed - XX%"`) when the exam has
+   * been completed, or `null` otherwise (no "Ready" or "Locked" clutter).
    */
-  getExamStatusDisplay(): { label: string; toneClass: string } {
+  getExamStatusDisplay(): { label: string; toneClass: string } | null {
     if (this._examCompleted) {
       const scoreText =
         this._examScorePercent !== null ? `${this._examScorePercent}%` : "0%";
@@ -226,17 +222,7 @@ export class ChapterModel {
       };
     }
 
-    if (this._examUnlocked || this._flashcardsMastered) {
-      return {
-        label: "Ready",
-        toneClass: "border-sky-200 bg-sky-50 text-sky-900",
-      };
-    }
-
-    return {
-      label: "Locked",
-      toneClass: "border-slate-200 bg-slate-100 text-slate-600",
-    };
+    return null;
   }
 
   /**
@@ -279,21 +265,14 @@ export class ChapterModel {
     progress?: UserChapterProgress | null,
     course?: CourseModel | null
   ): ChapterModel {
-    const isUnlocked = course?.unlockAllChapters
-      ? true
-      : (progress?.isUnlocked ?? row.chapterNumber === 1);
-    const examUnlocked = course?.unlockAllExams
-      ? true
-      : Boolean(progress?.flashcardsMastered || progress?.examCompleted);
-
     return new ChapterModel({
       id: row.id,
       courseId: row.courseId,
       courseSlug: course?.slug ?? "2ga3",
       chapterNumber: row.chapterNumber,
       title: row.title,
-      isUnlocked,
-      examUnlocked,
+      isUnlocked: true,
+      examUnlocked: true,
       flashcardsMastered: progress?.flashcardsMastered ?? false,
       examCompleted: progress?.examCompleted ?? false,
     });

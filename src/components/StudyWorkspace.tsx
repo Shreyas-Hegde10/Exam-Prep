@@ -259,20 +259,6 @@ export default function StudyWorkspace({
           courseSlug
         );
 
-        if (!data.chapter.isUnlocked) {
-          setSession((prev) => {
-            const next = prev.clone();
-            next.chapter = data.chapter;
-            return next;
-          });
-          setLoadError({
-            title: `Chapter ${targetChapter} is Locked`,
-            message: `Complete Chapter ${Math.max(1, targetChapter - 1)}'s sample exam to unlock Chapter ${targetChapter}.`,
-            canRetry: false,
-          });
-          return;
-        }
-
         loadedChapterRef.current = `${courseSlug}:${targetChapter}`;
         setLoadError(null);
         applyWorkspaceData(data);
@@ -586,7 +572,7 @@ export default function StudyWorkspace({
             </div>
 
             <div className="flex flex-wrap items-center gap-2.5">
-              {chapter?.examUnlocked && mode !== "completed" && (
+              {mode !== "completed" && (
                 <Link
                   href={examHref}
                   className="inline-flex items-center gap-1.5 rounded-md border border-slate-300 bg-white px-2.5 py-1 text-xs font-medium text-slate-800 transition-colors hover:bg-slate-50 hover:text-slate-950 focus:outline-none focus-visible:ring-2 focus-visible:ring-slate-900"
@@ -657,7 +643,8 @@ export default function StudyWorkspace({
                     <span className="font-medium text-slate-900">
                       {chapter?.title}
                     </span>
-                    . The Chapter {chapterNumber} Sample Exam is now unlocked.
+                    . Launch the Chapter {chapterNumber} Sample Exam or review
+                    any card below.
                   </p>
 
                   <div className="mt-6 flex flex-wrap items-center gap-3">

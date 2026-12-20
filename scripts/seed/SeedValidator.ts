@@ -19,10 +19,10 @@ export const DEFAULT_2GA3_COURSE: z.infer<typeof CourseSeedSchema> = {
   code: "COMPSCI 2GA3",
   title: "Introduction to Computer Architecture",
   description:
-    "Work through each chapter sequentially. Master every microconcept flashcard to unlock that chapter's sample exam, and carry missed exam questions forward until resolved.",
+    "Master computer architecture across interactive microconcept flashcards, chapter sample exams, and cumulative practice finals.",
   hasCumulativeExam: true,
-  unlockAllChapters: false,
-  unlockAllExams: false,
+  unlockAllChapters: true,
+  unlockAllExams: true,
   displayOrder: 1,
 };
 

@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { AlertCircle, BookOpen, CheckCircle2, Lock } from "lucide-react";
+import { AlertCircle, BookOpen, CheckCircle2 } from "lucide-react";
 import type { ChapterSummary, CourseSummary } from "@/lib/types";
 import { StudyApiClient } from "@/client";
 
@@ -22,7 +22,6 @@ function CourseNodeCircle({ chapter }: CourseNodeCircleProps) {
   const strokeDashoffset = circumference * (1 - percent / 100);
 
   const isMastered = chapter.flashcardsMastered;
-  const isLocked = !chapter.isUnlocked;
 
   const ringColor = isMastered
     ? "stroke-emerald-600"
@@ -32,9 +31,7 @@ function CourseNodeCircle({ chapter }: CourseNodeCircleProps) {
 
   const bgClass = isMastered
     ? "bg-emerald-50 text-emerald-700"
-    : isLocked
-      ? "bg-slate-100 text-slate-400"
-      : "bg-slate-100 text-slate-700";
+    : "bg-slate-100 text-slate-700";
 
   return (
     <span className="relative z-10 flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white">
@@ -73,8 +70,6 @@ function CourseNodeCircle({ chapter }: CourseNodeCircleProps) {
       >
         {isMastered ? (
           <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
-        ) : isLocked ? (
-          <Lock className="h-3.5 w-3.5" aria-hidden="true" />
         ) : (
           <BookOpen className="h-3.5 w-3.5" aria-hidden="true" />
         )}
@@ -217,14 +212,7 @@ export default function MyCoursesPage() {
                           <CourseNodeCircle chapter={chapter} />
 
                           <div className="min-w-0 flex-1">
-                            <p
-                              className={[
-                                "truncate text-sm font-medium",
-                                chapter.isUnlocked
-                                  ? "text-slate-900"
-                                  : "text-slate-500",
-                              ].join(" ")}
-                            >
+                            <p className="truncate text-sm font-medium text-slate-900">
                               {chapter.title}
                             </p>
                             {showProgress && (
