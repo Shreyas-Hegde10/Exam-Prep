@@ -276,20 +276,23 @@ function CourseSyllabusContent() {
                   <div className="space-y-1">
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="font-mono text-xs font-semibold uppercase tracking-wider text-slate-500">
-                        Chapters 1–5 Practice Final
+                        {course.slug === "2ga3"
+                          ? "Chapters 1–5 Practice Final"
+                          : "Cumulative Practice Final"}
                       </span>
                       <span className="rounded-md border border-sky-200 bg-sky-50 px-2 py-0.5 font-mono text-xs font-medium text-sky-900">
                         Always Unlocked
                       </span>
                     </div>
                     <h2 className="text-lg font-semibold tracking-tight text-slate-950">
-                      Cumulative Final Exam (Chapters 1–5)
+                      {course.slug === "2ga3"
+                        ? "Cumulative Final Exam (Chapters 1–5)"
+                        : "Cumulative Practice Final"}
                     </h2>
                     <p className="text-sm text-slate-600">
-                      Practice across CPU, RISC-V Instructions, Arithmetic,
-                      Instruction Pipeline, and Memory Hierarchy in either the
-                      90-min weighted 10-question final or the full 25-question
-                      bank.
+                      {course.slug === "2ga3"
+                        ? "Practice across CPU, RISC-V Instructions, Arithmetic, Instruction Pipeline, and Memory Hierarchy in either the 90-min weighted 10-question final or the full 25-question bank."
+                        : "Practice across all chapters in either the weighted practice final or the full question bank."}
                     </p>
                   </div>
 

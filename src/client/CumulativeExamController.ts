@@ -9,6 +9,7 @@ import type {
  */
 export interface QuestionAttemptState {
   answerText: string;
+  selectedOptionIndices: number[];
   gradeResult: GradeCumulativeResponse | null;
   isRetrying: boolean;
 }
@@ -133,10 +134,12 @@ export class CumulativeExamController {
   public recordAttempt(
     questionId: number,
     answerText: string,
-    result: GradeCumulativeResponse
+    result: GradeCumulativeResponse,
+    selectedOptionIndices: number[] = []
   ): void {
     this._attempts.set(questionId, {
       answerText,
+      selectedOptionIndices: [...selectedOptionIndices],
       gradeResult: result,
       isRetrying: false,
     });

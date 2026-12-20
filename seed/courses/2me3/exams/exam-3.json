@@ -1,0 +1,99 @@
+{
+  "chapterNumber": 3,
+  "questions": [
+    {
+      "slug": "2me3-ch3-q1-waterfall-scenarios",
+      "orderIndex": 1,
+      "promptMarkdown": "**Choosing a Software Process Model** *(Week 5-3 lecture exam style)*\n\nWhich of the following software projects are the **best fit** for the **Waterfall model**? (Select all that apply.)",
+      "media": [],
+      "questionType": "mcq",
+      "mcqOptions": [
+        "Developing an FDA-regulated medical device infusion pump",
+        "Building a campus social networking app with frequent student feature requests",
+        "Designing aircraft flight-control software",
+        "Prototyping a new video game with exploratory mechanics",
+        "Implementing anti-lock braking embedded firmware for fixed automotive hardware"
+      ],
+      "mcqCorrectIndices": [0, 2, 4],
+      "mcqMultiSelect": true,
+      "acceptedAnswer": "Developing an FDA-regulated medical device infusion pump, designing aircraft flight-control software, and implementing anti-lock braking embedded firmware for fixed automotive hardware",
+      "workedSolutionMarkdown": "### Correct Answers\n- **Developing an FDA-regulated medical device infusion pump**\n- **Designing aircraft flight-control software**\n- **Implementing anti-lock braking embedded firmware for fixed automotive hardware**\n\n### Explanation\nThe Waterfall model is ideal for **safety/security-critical systems**, **embedded systems** tied to inflexible hardware, and **large multi-team systems** with stable, well-understood requirements that demand formal sign-off and verification at each phase. Exploratory apps (campus social networking, video game prototypes) have constantly evolving requirements and fit **incremental/agile** models instead."
+    },
+    {
+      "slug": "2me3-ch3-q2-process-activity-identification",
+      "orderIndex": 2,
+      "promptMarkdown": "**Identifying Core Software Process Activities** *(Week 6-1 lecture exam style)*\n\nA development team runs automated component tests, full system tests, and customer acceptance sessions to confirm that a newly built hospital scheduling system conforms to its specification and meets clinicians' needs. Which software process activity are they performing?",
+      "media": [],
+      "questionType": "mcq",
+      "mcqOptions": [
+        "Software Specification",
+        "Software Development",
+        "Software Validation",
+        "Software Evolution"
+      ],
+      "mcqCorrectIndices": [2],
+      "mcqMultiSelect": false,
+      "acceptedAnswer": "Software Validation",
+      "workedSolutionMarkdown": "### Correct Answer\n**Software Validation**\n\n### Explanation\n- **Software Validation (V&V)** checks that a system conforms to its specification and meets customer needs through testing (component, system, and customer testing) as well as inspections/reviews.\n- *Specification* defines services and constraints.\n- *Development* covers design and implementation.\n- *Evolution* modifies existing software to handle new requirements or feedback."
+    },
+    {
+      "slug": "2me3-ch3-q3-scrum-roles-interruption",
+      "orderIndex": 3,
+      "promptMarkdown": "**Scrum Roles Under Pressure** *(Week 6-2 lecture exam style)*\n\nMidway through a two-week sprint, a manager from another department keeps interrupting developers directly with urgent feature requests that are **not** in the sprint backlog. Who is primarily responsible for handling this situation?",
+      "media": [],
+      "questionType": "mcq",
+      "mcqOptions": [
+        "Product Owner",
+        "Scrum Master",
+        "Development Team",
+        "Each developer should handle the requests individually"
+      ],
+      "mcqCorrectIndices": [1],
+      "mcqMultiSelect": false,
+      "acceptedAnswer": "Scrum Master",
+      "workedSolutionMarkdown": "### Correct Answer\n**Scrum Master**\n\n### Explanation\nA core duty of the **Scrum Master** is to **shield the team from distractions and external interruptions** and remove blockers so the team can stay focused on the sprint goal. *(Any new feature ideas should later be routed to the **Product Owner** for consideration and prioritization in the product backlog—never pushed straight onto developers mid-sprint.)*"
+    },
+    {
+      "slug": "2me3-ch3-q4-uml-java-relationships",
+      "orderIndex": 4,
+      "promptMarkdown": "**Translating Java Code to UML Class Diagram Arrows**\n\nInspect the Java classes below. Which statements about the corresponding UML class diagram are **true**? (Select all that apply.)\n\n```java\npublic class SavingsAccount extends BankAccount implements Auditable {\n    private final TransactionLog log = new TransactionLog();\n    private Customer owner;\n\n    public SavingsAccount(Customer owner) {\n        this.owner = owner;\n    }\n\n    public void exportTaxForm(TaxFormatter formatter) {\n        formatter.format(this.log);\n    }\n}\n```",
+      "media": [],
+      "questionType": "mcq",
+      "mcqOptions": [
+        "SavingsAccount -> BankAccount is drawn as a solid line with a hollow triangle pointing to BankAccount (generalization).",
+        "SavingsAccount -> Auditable is drawn as a dashed line with a hollow triangle pointing to Auditable (realization).",
+        "SavingsAccount -> TransactionLog is drawn as a solid line with a filled diamond at the SavingsAccount end (composition).",
+        "SavingsAccount -> TaxFormatter is drawn as a dashed line with an open arrow pointing to TaxFormatter (dependency).",
+        "SavingsAccount -> Customer is drawn as a solid line with a filled diamond at the Customer end (composition)."
+      ],
+      "mcqCorrectIndices": [0, 1, 2, 3],
+      "mcqMultiSelect": true,
+      "acceptedAnswer": "SavingsAccount to BankAccount is generalization (solid line, hollow triangle at BankAccount). SavingsAccount to Auditable is realization (dashed line, hollow triangle at Auditable). SavingsAccount to TransactionLog is composition (solid line, filled diamond at SavingsAccount). SavingsAccount to TaxFormatter is dependency (dashed line, open arrow at TaxFormatter).",
+      "workedSolutionMarkdown": "### Correct Answers\n- **Generalization (`extends BankAccount`):** Solid line, hollow triangle at `BankAccount`.\n- **Realization (`implements Auditable`):** Dashed line, hollow triangle at `Auditable`.\n- **Composition (`private final TransactionLog log = new TransactionLog();`):** Solid line, **filled diamond** at the whole (`SavingsAccount`).\n- **Dependency (`TaxFormatter` parameter only):** Dashed line, open arrow at `TaxFormatter`.\n\n### Why the fifth option is false\n`Customer` exists independently outside `SavingsAccount` and is passed into the constructor. That is **aggregation**—a **hollow diamond** placed at the **whole** end (`SavingsAccount`), not a filled diamond at `Customer`."
+    },
+    {
+      "slug": "2me3-ch3-q5-java-to-uml-design",
+      "orderIndex": 5,
+      "promptMarkdown": "**Short Answer: Complete Java-to-UML Translation**\n\nRead the Java class below and list:\n1. The **UML visibility symbol** for each of the four fields (`orderId`, `customerEmail`, `discountCode`, `packageNote`).\n2. The exact **UML relationship name**, **line style** (solid/dashed), and **arrow/diamond shape & end** for `Order` with: (a) `BaseEntity`, (b) `Serializable`, (c) `LineItem`, (d) `Courier`, and (e) `ReceiptPrinter`.\n\n```java\npublic class Order extends BaseEntity implements Serializable {\n    public int orderId;\n    private String customerEmail;\n    protected String discountCode;\n    String packageNote;\n\n    private final List<LineItem> items = new ArrayList<>();\n    private Courier courier;\n\n    public Order(Courier courier) {\n        this.courier = courier;\n        this.items.add(new LineItem());\n    }\n\n    public void print(ReceiptPrinter printer) {\n        printer.output(this.items);\n    }\n}\n```",
+      "media": [],
+      "questionType": "short_answer",
+      "mcqOptions": [],
+      "mcqCorrectIndices": [],
+      "mcqMultiSelect": false,
+      "acceptedAnswer": "Visibility: orderId is + (public), customerEmail is - (private), discountCode is # (protected), packageNote is ~ (package-private). Relationships: (a) Order to BaseEntity is generalization (inheritance) with a solid line and hollow triangle pointing to BaseEntity. (b) Order to Serializable is realization with a dashed line and hollow triangle pointing to Serializable. (c) Order to LineItem is composition with a solid line and filled diamond at the Order end. (d) Order to Courier is aggregation with a solid line and hollow diamond at the Order end. (e) Order to ReceiptPrinter is dependency with a dashed line and open arrow pointing to ReceiptPrinter.",
+      "workedSolutionMarkdown": "### Model Answer\n\n#### 1. Visibility Symbols\n- `+ orderId: int` (`public`)\n- `- customerEmail: String` (`private`)\n- `# discountCode: String` (`protected`)\n- `~ packageNote: String` (package-private / default)\n\n#### 2. UML Relationships\n| Target Class / Interface | Relationship | Line Style | End Shape & Placement |\n| :--- | :--- | :--- | :--- |\n| `BaseEntity` | Generalization (`extends`) | Solid | Hollow triangle pointing to `BaseEntity` |\n| `Serializable` | Realization (`implements`) | Dashed | Hollow triangle pointing to `Serializable` |\n| `LineItem` | Composition (created inside `Order`, bound lifetime) | Solid | **Filled** diamond at `Order` end |\n| `Courier` | Aggregation (passed in, exists independently) | Solid | **Hollow** diamond at `Order` end |\n| `ReceiptPrinter` | Dependency (method parameter only) | Dashed | Open arrow pointing to `ReceiptPrinter` |"
+    },
+    {
+      "slug": "2me3-ch3-q6-waterfall-vs-incremental-agile",
+      "orderIndex": 6,
+      "promptMarkdown": "**Short Answer: Handling Mid-Project Change (Waterfall vs. Incremental/Agile)**\n\nImagine your team is halfway through building an online course platform. The client suddenly requests adding **live video chat** for office hours.\n1. Contrast how this change is handled under the **Waterfall model** versus **Incremental / Agile (Scrum)** development.\n2. In Scrum, name which **role** decides whether live video chat takes priority over existing backlog items, and which **ceremony** gathers stakeholder feedback once a working version is built.\n3. State **one disadvantage/risk** of Incremental Development that your team must actively guard against (e.g., via refactoring or documentation).",
+      "media": [],
+      "questionType": "short_answer",
+      "mcqOptions": [],
+      "mcqCorrectIndices": [],
+      "mcqMultiSelect": false,
+      "acceptedAnswer": "Under Waterfall, phases are sequential and inflexible, so adding live video chat mid-project forces the team to return to the requirements phase, update extensive specification and design documents, and potentially rework or scrap completed work at high cost. Under Incremental/Agile (Scrum), specification, development, and validation are interleaved so the change is welcomed as a new user story, prioritized into a future sprint with minimal rework and rapid feedback. In Scrum, the Product Owner decides whether live video chat takes priority in the product backlog, and the Sprint Review demos the completed working feature to stakeholders for feedback. One disadvantage of Incremental Development is system structure degradation over repeated changes (requiring refactoring), reduced process visibility due to less documentation, or increased communication costs in large teams.",
+      "workedSolutionMarkdown": "### Model Answer\n1. **Waterfall vs. Incremental/Agile Handling:**\n   - **Waterfall:** Because phases are sequential and locked before the next begins, adding live video chat requires reopening requirements, rewriting heavy specification/design documents, and costly rework of already completed work.\n   - **Incremental / Agile (Scrum):** Activities are interleaved; the feature is added to the **product backlog** as a user story, estimated, and slotted into an upcoming sprint without throwing away completed increments.\n2. **Scrum Role & Ceremony:**\n   - **Role:** **Product Owner** decides priority based on business value.\n   - **Ceremony:** **Sprint Review** gathers stakeholder feedback on the working increment *(note: the **Sprint Retrospective** is the team-only process reflection)*.\n3. **Disadvantage / Risk (any 1):**\n   - **System structure degrades** across rapid increments (requires ongoing **refactoring**).\n   - **Reduced process visibility** for managers because of lighter documentation.\n   - **Higher communication cost** for large teams."
+    }
+  ]
+}

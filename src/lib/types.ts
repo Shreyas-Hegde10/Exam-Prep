@@ -55,6 +55,8 @@ export interface ChaptersResponse {
   chapters: ChapterSummary[];
 }
 
+export type QuestionType = "short_answer" | "mcq";
+
 export type FlashcardStatus = "unseen" | "wrong" | "mastered";
 
 export type FlashcardWorkspaceMode = "main" | "remediation" | "completed";
@@ -71,6 +73,9 @@ export interface FlashcardItem {
   examplesMarkdown: string;
   media: MediaItem[];
   prompt: string;
+  questionType: QuestionType;
+  mcqOptions: string[];
+  mcqMultiSelect: boolean;
   workedSolutionMarkdown: string;
   status: FlashcardStatus;
   attemptsCount: number;
@@ -95,6 +100,9 @@ export interface ExamQuestionItem {
   slug: string;
   promptMarkdown: string;
   media: MediaItem[];
+  questionType: QuestionType;
+  mcqOptions: string[];
+  mcqMultiSelect: boolean;
   workedSolutionMarkdown: string;
   isCarryover: boolean;
   originChapterNumber: number;
@@ -116,6 +124,7 @@ export interface GradeFlashcardResponse {
   workedSolutionMarkdown: string;
   status: FlashcardStatus;
   allMastered: boolean;
+  correctOptionIndices?: number[];
 }
 
 export interface GradeExamResponse {
@@ -125,6 +134,7 @@ export interface GradeExamResponse {
   workedSolutionMarkdown: string;
   queuedForNextChapter: boolean;
   retiredFromCarryover: boolean;
+  correctOptionIndices?: number[];
 }
 
 export interface ExamScoreBreakdown {
@@ -157,7 +167,8 @@ export interface ExamCompleteResponse {
 
 export const gradeFlashcardRequestSchema = z.object({
   microconceptId: z.number().int().positive(),
-  userAnswer: z.string(),
+  userAnswer: z.string().default(""),
+  selectedOptionIndices: z.array(z.number().int().min(0)).optional(),
 });
 
 export type GradeFlashcardRequest = z.infer<typeof gradeFlashcardRequestSchema>;
@@ -166,7 +177,8 @@ export const gradeExamRequestSchema = z.object({
   courseSlug: z.string().min(1).default("2ga3"),
   examChapterNumber: z.number().int().positive(),
   questionId: z.number().int().positive(),
-  userAnswer: z.string(),
+  userAnswer: z.string().default(""),
+  selectedOptionIndices: z.array(z.number().int().min(0)).optional(),
 });
 
 export type GradeExamRequest = z.infer<typeof gradeExamRequestSchema>;
@@ -180,6 +192,9 @@ export interface CumulativeExamQuestionItem {
   slug: string;
   promptMarkdown: string;
   media: MediaItem[];
+  questionType: QuestionType;
+  mcqOptions: string[];
+  mcqMultiSelect: boolean;
   workedSolutionMarkdown: string;
   originChapterNumber: number;
   chapterTitle: string;
@@ -194,7 +209,8 @@ export interface CumulativeExamResponse {
 
 export const gradeCumulativeRequestSchema = z.object({
   questionId: z.number().int().positive(),
-  userAnswer: z.string(),
+  userAnswer: z.string().default(""),
+  selectedOptionIndices: z.array(z.number().int().min(0)).optional(),
 });
 
 export type GradeCumulativeRequest = z.infer<typeof gradeCumulativeRequestSchema>;
@@ -204,4 +220,5 @@ export interface GradeCumulativeResponse {
   score: number;
   threshold: number;
   workedSolutionMarkdown: string;
+  correctOptionIndices?: number[];
 }

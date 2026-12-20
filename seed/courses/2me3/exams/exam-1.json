@@ -1,0 +1,101 @@
+{
+  "chapterNumber": 1,
+  "questions": [
+    {
+      "slug": "2me3-ch1-q1-se-attributes-products-mcq",
+      "orderIndex": 1,
+      "promptMarkdown": "**Software Engineering Fundamentals & Products**\n\nA hospital commissions a software team to build a mental-health patient management system whose specification is strictly controlled by the hospital. It must protect confidential patient data and keep functioning with downloaded local copies when clinic networks fail.\n\nWhich of the following statements **best** classifies this system and its dominant software quality attribute?",
+      "media": [],
+      "questionType": "mcq",
+      "mcqOptions": [
+        "Generic product; primary focus is entertainment value.",
+        "Customized product; primary focus is dependability & security (privacy and availability).",
+        "Generic product; primary focus is low processor usage over patient privacy.",
+        "Customized product; no software validation or evolution activities are needed after deployment."
+      ],
+      "mcqCorrectIndices": [
+        1
+      ],
+      "mcqMultiSelect": false,
+      "acceptedAnswer": "Customized product; primary focus is dependability & security (privacy and availability).",
+      "workedSolutionMarkdown": "### Solution Breakdown\n\n- **Customized vs. Generic:** Because the hospital commissioned the system and **owns/controls the specification**, it is a **customized product**.\n- **Quality Attributes:** Like the **Mentcare** case study, protecting confidential patient records (**privacy**) and ensuring clinicians can always access records/warnings even offline via local copies (**availability**) fall squarely under **dependability & security**.\n- **Why distractors fail:** Generic products have specs owned by the vendor (Options 0 & 2), and all software systems require specification, development, **validation**, and **evolution** (Option 3)."
+    },
+    {
+      "slug": "2me3-ch1-q2-java-types-strings-arrays-mcq",
+      "orderIndex": 2,
+      "promptMarkdown": "**Java Syntax, Types, Strings & Arrays (Select all that apply)**\n\nWhich of the following statements about Java behavior are **TRUE**?",
+      "media": [],
+      "questionType": "mcq",
+      "mcqOptions": [
+        "The expression float result = 15 / 2; stores 7.0f (not 7.5f) because integer division runs before assignment.",
+        "Using == between two String variables always compares their character contents reliably.",
+        "After int[] copy = Arrays.copyOf(orig, orig.length);, mutating copy[0] does not affect orig[0].",
+        "With int m = 7;, the expression 2 * m++ evaluates to 14 and leaves m equal to 8.",
+        "In Java, ArrayList<int> is a valid way to store primitive integers without boxing."
+      ],
+      "mcqCorrectIndices": [
+        0,
+        2,
+        3
+      ],
+      "mcqMultiSelect": true,
+      "acceptedAnswer": "float result = 15 / 2; stores 7.0f; Arrays.copyOf produces an independent array copy; and with m = 7, 2 * m++ evaluates to 14 and leaves m equal to 8.",
+      "workedSolutionMarkdown": "### Solution Breakdown\n\n- **Option 0 (Correct):** Both operands `15` and `2` are `int`, so `15 / 2 == 7`, which widens to `7.0f`.\n- **Option 1 (Incorrect):** `==` compares **object references** (memory addresses). Always use `.equals()` for `String` content equality.\n- **Option 2 (Correct):** `Arrays.copyOf` creates a **new** array and copies elements (unlike `int[] alias = orig;`).\n- **Option 3 (Correct):** Post-increment `m++` uses `m`'s original value (`7`) in `2 * 7 = 14`, then increments `m` to `8`.\n- **Option 4 (Incorrect):** Generics require reference types; you must write `ArrayList<Integer>`."
+    },
+    {
+      "slug": "2me3-ch1-q3-java-switch-loop-trace-sa",
+      "orderIndex": 3,
+      "promptMarkdown": "**Tracing Java Control Flow: `switch` & Loops**\n\n*(Modeled on COMPSCI 2ME3 Midterm Review Examples #4 & #5)*\n\nPredict the **exact console output** of both snippets below and briefly explain **why**:\n\n**Snippet A:**\n```java\nString program = \"ms\";\nswitch (program) {\n    case \"undergrad\":\n        System.out.println(\"U\");\n        break;\n    case \"ms\", \"phd\":\n        System.out.println(\"G\");\n    default:\n        System.out.println(\"high school?\");\n}\n```\n**Snippet B:**\n```java\nint b = 5;\ndo {\n    while (--b > 1) {\n        System.out.println(\"b is: \" + b);\n    }\n} while (false);\n```",
+      "media": [],
+      "questionType": "short_answer",
+      "mcqOptions": [],
+      "mcqCorrectIndices": [],
+      "mcqMultiSelect": false,
+      "acceptedAnswer": "Snippet A prints G on the first line and high school? on the second line because it uses a classic colon switch statement without a break after case \"ms\", \"phd\":, causing execution to fall through into default. Snippet B prints b is: 4, b is: 3, and b is: 2 on separate lines. Starting from b = 5, the do-while body executes once; pre-decrement --b turns b into 4 (>1, prints 4), then 3 (>1, prints 3), then 2 (>1, prints 2), then 1 (not >1, exits while loop), and while (false) terminates the do-while loop.",
+      "workedSolutionMarkdown": "### Step-by-Step Trace\n\n1. **Snippet A Output:**\n   ```text\n   G\n   high school?\n   ```\n   - `program` matches `case \"ms\", \"phd\":`, so it prints `G`.\n   - Because there is **no `break;`** statement, a classic colon `switch` **falls through** into `default:`, also printing `high school?`.\n   - *(Using arrow syntax `case \"ms\", \"phd\" -> System.out.println(\"G\");` prevents fallthrough.)*\n\n2. **Snippet B Output:**\n   ```text\n   b is: 4\n   b is: 3\n   b is: 2\n   ```\n   - The `do-while` body executes once (even though the outer condition is `false`).\n   - `--b` decrements **before** comparing with `1`:\n     - `b`: `5 → 4` (`4 > 1` true) → prints `b is: 4`\n     - `b`: `4 → 3` (`3 > 1` true) → prints `b is: 3`\n     - `b`: `3 → 2` (`2 > 1` true) → prints `b is: 2`\n     - `b`: `2 → 1` (`1 > 1` false) → exits inner `while`\n   - Outer `while (false);` ends the loop."
+    },
+    {
+      "slug": "2me3-ch1-q4-java-arraylist-method-sa",
+      "orderIndex": 4,
+      "promptMarkdown": "**Writing a Static Java Method with `ArrayList` & `String`**\n\nWrite a complete `public static` Java method named `filterNonEmpty` that takes an `ArrayList<String>` and a target `String prefix`, and returns a new `ArrayList<String>` containing all **non-null, non-empty** strings from the input list that **start with** `prefix` (using an enhanced `for-each` loop).\n\nAlso briefly explain why you must check `s != null` before calling `s.isEmpty()` and why you should not use `==` to compare strings for equality.",
+      "media": [],
+      "questionType": "short_answer",
+      "mcqOptions": [],
+      "mcqCorrectIndices": [],
+      "mcqMultiSelect": false,
+      "acceptedAnswer": "public static ArrayList<String> filterNonEmpty(ArrayList<String> items, String prefix) creates a new ArrayList<String> result, loops with for (String s : items), checks if (s != null && !s.isEmpty() && s.startsWith(prefix)) result.add(s);, and returns result. Checking s != null first relies on short-circuit evaluation of && to prevent a NullPointerException when calling s.isEmpty(). You should not use == for String comparison because == compares object references (memory addresses) rather than character contents; use .equals() instead.",
+      "workedSolutionMarkdown": "### Model Solution\n\n```java\nimport java.util.ArrayList;\n\npublic class StringFilter {\n    public static ArrayList<String> filterNonEmpty(ArrayList<String> items, String prefix) {\n        ArrayList<String> result = new ArrayList<>();\n        if (items == null || prefix == null) {\n            return result;\n        }\n        for (String s : items) {\n            if (s != null && !s.isEmpty() && s.startsWith(prefix)) {\n                result.add(s);\n            }\n        }\n        return result;\n    }\n}\n```\n\n- **Why `s != null` comes first:** `&&` **short-circuits**—if `s` is `null`, `!s.isEmpty()` is never evaluated, avoiding a `NullPointerException`.\n- **Why not `==` for `String`:** `==` checks reference identity (same memory address), not character contents. Use `.equals()` for content equality."
+    },
+    {
+      "slug": "2me3-ch1-q5-checked-vs-unchecked-throws-mcq",
+      "orderIndex": 5,
+      "promptMarkdown": "**Exception Handling: `try / catch / finally` Trace**\n\nConsider the following Java code:\n```java\npublic static void demo(boolean fail) {\n    try {\n        System.out.print(\"1 \");\n        if (fail) throw new IllegalArgumentException(\"bad\");\n        System.out.print(\"2 \");\n    } catch (IllegalArgumentException e) {\n        System.out.print(\"3 \");\n        throw e;\n    } finally {\n        System.out.print(\"4 \");\n    }\n    System.out.print(\"5 \");\n}\n```\nWhat is printed when `demo(true)` is called (ignoring the uncaught exception stack trace at exit)?",
+      "media": [],
+      "questionType": "mcq",
+      "mcqOptions": [
+        "1 2 4 5",
+        "1 3 4 5",
+        "1 3 4",
+        "1 3"
+      ],
+      "mcqCorrectIndices": [
+        2
+      ],
+      "mcqMultiSelect": false,
+      "acceptedAnswer": "1 3 4",
+      "workedSolutionMarkdown": "### Solution Breakdown\n\nThis traces the **rethrow path (`[1, 3, 5]`)** from Week 4-2 Slide 11:\n1. Prints **`1 `**.\n2. `fail` is `true`, so `IllegalArgumentException` is thrown—skipping `2 `.\n3. The `catch` block matches, prints **`3 `**, and **rethrows** `e`.\n4. Before the exception propagates out of `demo`, the **`finally`** block **must** run, printing **`4 `**.\n5. Because the exception was rethrown, `5 ` is **never reached**.\n\n**Total output:** `1 3 4 `"
+    },
+    {
+      "slug": "2me3-ch1-q6-custom-exception-try-with-resources-sa",
+      "orderIndex": 6,
+      "promptMarkdown": "**Custom Exceptions, Chaining & `try-with-resources`**\n\n*(Combines Week 4-1/4-2 & Midterm Review Example #6)*\n\nWrite Java code that:\n1. Defines a **custom checked exception** `DataLoadException` with both a message constructor and a message-plus-cause constructor.\n2. Implements `public static int readFirstInt(String path) throws DataLoadException` using **`try-with-resources`** to open a `Scanner` on `new File(path)`, catches `FileNotFoundException`, and **chains** it into `DataLoadException` (preserving the original cause via constructor or `initCause`).\n3. Briefly explain why `DataLoadException` forces callers to use `try-catch` or `throws`.",
+      "media": [],
+      "questionType": "short_answer",
+      "mcqOptions": [],
+      "mcqCorrectIndices": [],
+      "mcqMultiSelect": false,
+      "acceptedAnswer": "Define public class DataLoadException extends Exception with constructors calling super(message) and super(message, cause). In readFirstInt(String path) throws DataLoadException, use try (Scanner sc = new Scanner(new File(path))) { return sc.nextInt(); } catch (FileNotFoundException e) { throw new DataLoadException(\"Could not load \" + path, e); } (or call wrapped.initCause(e) before throwing). Because DataLoadException extends Exception directly rather than RuntimeException, it is a checked exception; the Java compiler enforces that every caller either handles it with try-catch or declares it with throws.",
+      "workedSolutionMarkdown": "### Model Solution\n\n```java\nimport java.io.File;\nimport java.io.FileNotFoundException;\nimport java.util.Scanner;\n\npublic class DataLoadException extends Exception {\n    public DataLoadException(String message) {\n        super(message);\n    }\n\n    public DataLoadException(String message, Throwable cause) {\n        super(message, cause);\n    }\n}\n\npublic class DataLoader {\n    public static int readFirstInt(String path) throws DataLoadException {\n        try (Scanner sc = new Scanner(new File(path))) {\n            return sc.nextInt();\n        } catch (FileNotFoundException e) {\n            throw new DataLoadException(\"Failed to open file: \" + path, e);\n        }\n    }\n}\n```\n\n- **`try-with-resources`** automatically calls `sc.close()` whether `nextInt()` succeeds or throws.\n- **Exception chaining** (passing `e` to `super(message, e)`, or calling `ex.initCause(e)`) preserves the original `FileNotFoundException` stack trace via `getCause()`.\n- **Checked enforcement:** Because `DataLoadException` extends `Exception` (and *not* `RuntimeException`), it is **checked at compile time**, forcing callers to either handle it (`try-catch`) or advertise it (`throws`)."
+    }
+  ]
+}

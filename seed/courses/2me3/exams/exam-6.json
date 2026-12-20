@@ -1,0 +1,93 @@
+{
+  "chapterNumber": 6,
+  "questions": [
+    {
+      "slug": "2me3-ch6-q1-vv-spell-checker",
+      "orderIndex": 0,
+      "promptMarkdown": "A development team implements a spell-checker that matches every clause in its specification with zero crashes. After release, customers complain that they actually needed a grammar checker to correct sentence structure. Which statement **best** describes this failure?",
+      "media": [],
+      "questionType": "mcq",
+      "mcqOptions": [
+        "Verification passed, but validation failed",
+        "Validation passed, but verification failed",
+        "Both verification and validation failed",
+        "Unit testing passed, so V&V is complete"
+      ],
+      "mcqCorrectIndices": [0],
+      "mcqMultiSelect": false,
+      "acceptedAnswer": "Verification passed, but validation failed",
+      "workedSolutionMarkdown": "**Correct answer: Verification passed, but validation failed.**\n\n- **Verification** (*\"Are we building the product right?\"*) checks conformance to the specification — this passed.\n- **Validation** (*\"Are we building the right product?\"*) checks whether the software solves the customer's actual need — this failed because users needed grammar checking rather than spell checking."
+    },
+    {
+      "slug": "2me3-ch6-q2-partition-junit-tests",
+      "orderIndex": 1,
+      "promptMarkdown": "Consider the following Java method:\n\n```java\n/**\n * Returns $5.00 for orders under $50.00,\n *         $2.00 for orders from $50.00 to $100.00 (inclusive),\n *         $0.00 for orders over $100.00.\n * Throws IllegalArgumentException for negative totals.\n */\npublic double shippingCost(double orderTotal) { ... }\n```\n\nList the equivalence partitions and key boundary/abnormal values you should test, and write a brief **JUnit 5** test snippet verifying at least one boundary transition and the abnormal input.",
+      "media": [],
+      "questionType": "short_answer",
+      "mcqOptions": [],
+      "mcqCorrectIndices": [],
+      "mcqMultiSelect": false,
+      "acceptedAnswer": "There are four equivalence partitions: negative/invalid (< 0, throws IllegalArgumentException), low (< 50, returns 5.00), mid (50 to 100 inclusive, returns 2.00), and free (> 100, returns 0.00). Key boundary values include -1 (or -0.01), 0, 49.99, 50.00, 100.00, and 100.01. JUnit 5 tests should use assertEquals for boundary values (e.g., 49.99 -> 5.00 and 50.00 -> 2.00) and assertThrows(IllegalArgumentException.class, ...) for negative input.",
+      "workedSolutionMarkdown": "**Equivalence partitions (4):**\n1. `orderTotal < 0` (invalid/abnormal) → throws `IllegalArgumentException`\n2. `0 <= orderTotal < 50` → returns `$5.00`\n3. `50 <= orderTotal <= 100` → returns `$2.00`\n4. `orderTotal > 100` → returns `$0.00`\n\n**Key boundary & representative values:** `-1`, `0`, `25`, `49.99` (or `49`), `50`, `75`, `100`, `100.01` (or `101`), `125`.\n\n**Sample JUnit 5 test:**\n```java\n@Test\nvoid shippingCost_boundaryAndInvalidCases() {\n    ShippingCalculator calc = new ShippingCalculator();\n    assertEquals(5.00, calc.shippingCost(49.99), 1e-6);\n    assertEquals(2.00, calc.shippingCost(50.00), 1e-6);\n    assertEquals(2.00, calc.shippingCost(100.00), 1e-6);\n    assertEquals(0.00, calc.shippingCost(100.01), 1e-6);\n    assertThrows(IllegalArgumentException.class,\n            () -> calc.shippingCost(-1.00));\n}\n```"
+    },
+    {
+      "slug": "2me3-ch6-q3-testing-stages-comparison",
+      "orderIndex": 2,
+      "promptMarkdown": "Which of the following statements accurately describe software testing stages and interface errors? (Select all that apply)",
+      "media": [],
+      "questionType": "mcq",
+      "mcqOptions": [
+        "Unit testing verifies individual methods or classes in isolation (e.g., testing calculateInterest() independently)",
+        "Release testing is usually a black-box validation process run by a separate team before external release",
+        "System testing integrates components to focus on component interactions (e.g., a cross-platform video conferencing app)",
+        "Alpha testing distributes the software broadly to external users across many real-world environments without developer involvement",
+        "Interface misuse refers to passing the wrong parameter type, order, or number of arguments"
+      ],
+      "mcqCorrectIndices": [0, 1, 2, 4],
+      "mcqMultiSelect": true,
+      "acceptedAnswer": "Unit testing tests individual methods/classes in isolation, release testing is usually black-box validation by a separate team, system testing checks integrated component interactions, and interface misuse involves wrong parameter type/order/number.",
+      "workedSolutionMarkdown": "**Correct answers: options 1, 2, 3, and 5.**\n\n- **Unit testing**: isolates individual methods/classes (e.g., `calculateInterest()`).\n- **Release testing**: typically black-box validation testing conducted by a **separate team** prior to release.\n- **System testing**: validates interactions across integrated subsystems/platforms.\n- **Interface misuse**: wrong argument type, order, or count.\n- Option 4 describes **beta testing**, not alpha testing. In **alpha testing**, users test early releases *at the developer's site* alongside the team."
+    },
+    {
+      "slug": "2me3-ch6-q4-tdd-and-unit-testing",
+      "orderIndex": 3,
+      "promptMarkdown": "A team wants to adopt **Test-Driven Development (TDD)** while keeping **code inspections** in its review process.\n\n1. Briefly outline the TDD cycle (Red–Green–Refactor) and give **two** benefits of TDD.\n2. Explain **one** advantage of static code inspections over dynamic testing, and **one** limitation of inspections.",
+      "media": [],
+      "questionType": "short_answer",
+      "mcqOptions": [],
+      "mcqCorrectIndices": [],
+      "mcqMultiSelect": false,
+      "acceptedAnswer": "In TDD, you select a small increment of functionality, write an automated test first, run all tests so the new test fails (Red), implement the minimal code to pass (Green), then re-run and refactor. Benefits include high code coverage, an incrementally built regression test suite, simplified debugging, and tests acting as documentation. Inspections have the advantage of evaluating incomplete systems without error-masking interactions (or checking coding standards/maintainability), but they cannot check conformance with real user requirements or runtime non-functional attributes like performance and usability.",
+      "workedSolutionMarkdown": "**1. TDD cycle & benefits:**\n- Identify a small increment → write an automated test first → run the test suite and verify it fails (**Red**) → implement minimal code to pass (**Green**) → re-run all tests and **Refactor**.\n- Benefits (any two): **code coverage** (every segment tested), automatic **regression test suite**, **simplified debugging** (faults localize to new code), and **executable documentation**.\n\n**2. Static inspections vs. dynamic testing:**\n- **Advantage** (any one): no error-interaction masking; can inspect incomplete systems; evaluates maintainability, portability, and coding standards.\n- **Limitation** (any one): cannot confirm real customer requirements; cannot verify runtime non-functional properties such as **performance** or **usability**."
+    },
+    {
+      "slug": "2me3-ch6-q5-legacy-assessment-matrix",
+      "orderIndex": 4,
+      "promptMarkdown": "An enterprise relies heavily on a 15-year-old order-fulfillment system for daily shipping operations. However, its codebase is poorly documented, relies on unsupported libraries, has no automated regression tests, and suffers frequent change-request delays. According to the legacy system assessment framework, what is the **most appropriate** management strategy?",
+      "media": [],
+      "questionType": "mcq",
+      "mcqOptions": [
+        "Scrap the system completely and eliminate its outputs",
+        "Continue normal maintenance with no structural investment",
+        "Re-engineer or replace the system",
+        "Move it immediately to retirement/phase-out"
+      ],
+      "mcqCorrectIndices": [2],
+      "mcqMultiSelect": false,
+      "acceptedAnswer": "Re-engineer or replace the system",
+      "workedSolutionMarkdown": "**Correct answer: Re-engineer or replace the system.**\n\n- Daily reliance on the system's outputs indicates **HIGH business value**.\n- Poor documentation, unsupported libraries, missing regression tests, and rising change times indicate **LOW technical quality** (both environment and application quality).\n- In the legacy assessment matrix, **low quality + high business value → re-engineer or replace**."
+    },
+    {
+      "slug": "2me3-ch6-q6-maintenance-refactoring-reengineering",
+      "orderIndex": 5,
+      "promptMarkdown": "Answer all three parts concisely:\n\n1. Which type of software maintenance (**corrective**, **adaptive**, or **perfective**) accounts for approximately **57%** of maintenance work, and what does it cover?\n2. What is the **primary difference** between **refactoring** and **reengineering**?\n3. Identify the code bad smell in the snippet below and name the **Java refactoring** used to fix it:\n\n```java\ndouble discount(String membership, double price) {\n    switch (membership) {\n        case \"GOLD\":   return price * 0.20;\n        case \"SILVER\": return price * 0.10;\n        default:       return 0.0;\n    }\n}\n```",
+      "media": [],
+      "questionType": "short_answer",
+      "mcqOptions": [],
+      "mcqCorrectIndices": [],
+      "mcqMultiSelect": false,
+      "acceptedAnswer": "Perfective maintenance accounts for about 57% of maintenance work and covers adding new features or supporting new business requirements. Refactoring is continuous preventive maintenance performed throughout development and evolution to prevent code degradation, whereas reengineering takes place after a system has aged and maintenance costs have increased (often using automated tools). The code snippet exhibits the switch (case) statement bad smell, which can be fixed using Replace Conditional with Polymorphism (defining a Membership interface/abstract class with Gold and Silver subclasses implementing discount()).",
+      "workedSolutionMarkdown": "1. **Perfective maintenance (~57%)**: adding new features and supporting new organizational/business requirements (functionality addition).\n2. **Refactoring vs. reengineering**: neither changes external functionality, but **refactoring** is *continuous preventive maintenance* throughout development and evolution, whereas **reengineering** is a larger restructuring effort done *after* a legacy system's maintenance costs have increased.\n3. **Bad smell & Java fix**: **Switch (case) statement** smell → refactor via **Replace Conditional with Polymorphism** (e.g., a `Membership` interface with `GoldMembership`, `SilverMembership`, and `RegularMembership` implementations overriding `discount(double price)`)."
+    }
+  ]
+}

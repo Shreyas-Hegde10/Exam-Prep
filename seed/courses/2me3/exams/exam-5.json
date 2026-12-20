@@ -1,0 +1,103 @@
+{
+  "chapterNumber": 5,
+  "questions": [
+    {
+      "slug": "2me3-ch5-q1-lms-repository-vs-mvc",
+      "orderIndex": 1,
+      "promptMarkdown": "**Exam Practice — Architectural Pattern Selection (MCQ)**\n\n*(Modeled on Week 11-2 Quick Practice #1)*\n\nA university is building a new learning management system with the following characteristics:\n- Student information, course materials, assignments, and grades are all stored in a **central database**.\n- Five tools access this database: **Gradebook**, **Assignment Submission**, **Course Content Editor**, **Analytics Dashboard**, and **Mobile App**.\n- **None** of these tools communicate directly with each other.\n- When an instructor updates an assignment in the content editor, all tools immediately see the updated version.\n\nWhich architectural pattern is being used, and what is its **main trade-off**?",
+      "media": [],
+      "questionType": "mcq",
+      "mcqOptions": [
+        "Model-View-Controller (MVC) — trade-off is that views must communicate directly with one another.",
+        "Layered Architecture — trade-off is that all tools must share a single UI framework.",
+        "Repository Architecture — trade-off is that the central repository is a single point of failure and requires all tools to agree on a shared data model.",
+        "Client-Server Architecture — trade-off is that updates cannot be shared across different tools.",
+        "Pipe and Filter Architecture — trade-off is that batch processing prevents immediate visibility of updates."
+      ],
+      "mcqCorrectIndices": [
+        2
+      ],
+      "mcqMultiSelect": false,
+      "acceptedAnswer": "Repository Architecture — trade-off is that the central repository is a single point of failure and requires all tools to agree on a shared data model.",
+      "workedSolutionMarkdown": "### Solution\n\n**Correct option:** **Repository Architecture**.\n\n- **Why Repository fits:** Multiple independent tools share large volumes of long-lived data via a **central repository**, with **no direct component-to-component communication**. Any update written by one tool (e.g., Content Editor) is immediately visible to all other tools.\n- **Key trade-off:** The shared repository becomes a **single point of failure** (and scalability bottleneck), and because all tools share one data model, **schema evolution is costly** and distributing the repository is difficult."
+    },
+    {
+      "slug": "2me3-ch5-q2-medical-imaging-pipe-filter",
+      "orderIndex": 2,
+      "promptMarkdown": "**Exam Practice — Pipeline Trade-offs (MCQ)**\n\n*(Modeled on Week 11-2 Quick Practice #2)*\n\nYou are architecting a medical imaging system that accepts raw MRI scan data and performs: (1) noise removal, (2) contrast enhancement, (3) edge detection, and (4) compression for storage. Each step is **independent** and may be **reused in different orders**.\n\nWhich architectural pattern is **MOST** suitable, and **which requirement change** would make it a **poor** fit?",
+      "media": [],
+      "questionType": "mcq",
+      "mcqOptions": [
+        "Client-Server Architecture — poor fit if scans must be stored on a remote server.",
+        "Pipe & Filter Architecture — poor fit if the system must become a highly interactive editor requiring rapid bidirectional user feedback on each pixel.",
+        "Model-View-Controller (MVC) — poor fit if multiple screens need to display the compressed image.",
+        "Layered Architecture — poor fit if each processing step must run on the same operating system."
+      ],
+      "mcqCorrectIndices": [
+        1
+      ],
+      "mcqMultiSelect": false,
+      "acceptedAnswer": "Pipe & Filter Architecture — poor fit if the system must become a highly interactive editor requiring rapid bidirectional user feedback on each pixel.",
+      "workedSolutionMarkdown": "### Solution\n\n**Correct option:** **Pipe & Filter Architecture** — poor fit for highly interactive systems requiring rapid bidirectional user feedback.\n\n- **Why Pipe & Filter fits:** Independent, reorderable data transformations chained together (raw -> denoise -> contrast -> edge detection -> compress) match the Pipe & Filter style directly (e.g., Java `Function.andThen` or Streams).\n- **When it breaks down:** Pipe & Filter is **unsuitable for interactive systems** that need immediate back-and-forth user interaction; it also adds parsing/formatting overhead when adjacent filters must agree on a common transfer format."
+    },
+    {
+      "slug": "2me3-ch5-q3-nfr-tradeoffs-multi-select",
+      "orderIndex": 3,
+      "promptMarkdown": "**Quality Attributes & Architectural Tactics (Multi-Select MCQ)**\n\nWhich of the following architectural decisions are **correctly paired** with the non-functional quality attribute they primarily improve? *(Select all that apply)*",
+      "media": [],
+      "questionType": "mcq",
+      "mcqOptions": [
+        "Using fine-grain, replaceable components with narrow interfaces to improve maintainability.",
+        "Localizing critical operations into large-grain components and minimizing inter-component calls to improve performance.",
+        "Placing critical data and assets in the inner layers of a layered architecture to improve security.",
+        "Spreading safety-critical logic across as many independent components as possible to improve safety.",
+        "Adding redundant components and failover mechanisms across multiple platforms to improve availability."
+      ],
+      "mcqCorrectIndices": [
+        0,
+        1,
+        2,
+        4
+      ],
+      "mcqMultiSelect": true,
+      "acceptedAnswer": "Fine-grain replaceable components improve maintainability; large-grain components and minimized communication improve performance; inner layers of a layered architecture improve security; redundant components across multiple platforms improve availability.",
+      "workedSolutionMarkdown": "### Solution\n\n**Correct selections:** Options 1, 2, 3, and 5.\n\n- **Option 1 (True):** Fine-grain, replaceable components support **maintainability**.\n- **Option 2 (True):** Large-grain components with localized critical operations and minimized communication support **performance**.\n- **Option 3 (True):** Placing critical assets in the **inner layers** of a layered architecture supports **security**.\n- **Option 4 (False):** **Safety** is improved by **localizing** safety-critical features in a **small number** of components (not spreading them across many components, which makes verification and isolation harder).\n- **Option 5 (True):** **Redundant components** and fault-tolerance mechanisms deployed across multiple platforms improve **availability**."
+    },
+    {
+      "slug": "2me3-ch5-q4-music-streaming-architecture-tradeoffs",
+      "orderIndex": 4,
+      "promptMarkdown": "**Architectural Design Justification — Music Streaming Platform (8 marks)**\n\n*(Modeled on Week 11-1 Quick Practice #3)*\n\nPropose an architecture for an Internet music streaming service (such as Spotify or Apple Music) that supports millions of mobile/desktop users searching a catalog, managing playlists, and streaming audio.\n- **(a) (4 marks)** Choose a **primary** architectural pattern and at least **one complementary** pattern (e.g., Layered, Repository, or Pipe & Filter). Explain the exact responsibility of each component in your design.\n- **(b) (4 marks)** Justify **two key trade-offs** introduced by your chosen architecture (for example, availability/latency, single point of failure, or schema/layer overhead) and state one architectural tactic to mitigate each risk.",
+      "media": [],
+      "questionType": "short_answer",
+      "mcqOptions": [],
+      "mcqCorrectIndices": [],
+      "mcqMultiSelect": false,
+      "acceptedAnswer": "Primary pattern: Client-Server Architecture. Frontend clients (mobile, desktop, web apps) handle UI, search requests, playlist management, and audio playback; backend servers handle authentication, catalog search, playlist updates, and audio chunk streaming over the network. Complementary pattern: Layered Architecture on the backend server (communication/API layer, business logic/recommendation layer, and data access/storage layer) — optionally paired with a Repository for shared catalog/user metadata or Pipe & Filter for audio transcoding. Trade-offs and mitigations: (1) Single point of failure / availability risk on central servers or database, mitigated by redundant server instances and replicated storage across multiple platforms; (2) Unpredictable network latency and performance overhead from strict layering/remote calls, mitigated by colocating high-traffic backend components, caching hot audio chunks close to users (CDN/edge servers), and using coarser-grained API calls on critical playback paths.",
+      "workedSolutionMarkdown": "### Step-by-Step Solution\n\n1. **Part (a) — Combined Architecture Proposal:**\n   - **Primary Pattern — Client-Server:**\n     - **Clients (web, iOS, Android, desktop):** Present UI, collect user searches/playlist edits, request and buffer audio streams.\n     - **Backend Servers:** Expose catalog search, playlist management, authentication, and audio streaming services over the network.\n     - **Network:** Connects distributed clients to backend servers.\n   - **Complementary Pattern — Layered (on the server side) / Multi-tier:**\n     - *Communication/API layer* -> *Application logic layer* (recommendations, playback rules) -> *Data access & storage layer* (metadata DB + audio object store).\n     - *(Bonus alternative: mentioning **MVC** on the client side for multi-platform UIs, or **Pipe & Filter** for server-side audio transcoding/normalization, is also strong.)*\n\n2. **Part (b) — Two Trade-offs & Mitigations:**\n   - **Trade-off 1 (Availability / Single Point of Failure):** Relying on central servers or a shared repository risks outages under crashes or traffic spikes.\n     - *Mitigation:* Deploy **redundant components** across multiple platforms with failover/load balancing.\n   - **Trade-off 2 (Latency / Performance Overhead):** Network round-trips and extra layered indirection add unpredictable delay.\n     - *Mitigation:* **Colocate** high-traffic backend services on the same/nearby platforms, minimize unnecessary cross-layer calls on hot playback paths, and cache popular tracks near clients."
+    },
+    {
+      "slug": "2me3-ch5-q5-mvc-vs-layered-vs-repository-decision",
+      "orderIndex": 5,
+      "promptMarkdown": "**Weighing Competing Architectural Patterns (8 marks)**\n\nA team is redesigning a university course portal where:\n1. Students and instructors access the **exact same data** through a web dashboard, a mobile app, and an admin desktop client whose UIs change every semester.\n2. Security policies require that **sensitive grade records** are strictly isolated from direct UI access.\n3. Multiple backend tools (analytics, notifications, registrar sync) must read/write the shared course data without tightly coupling to one another.\n\nExplain **how each of MVC, Layered, and Repository addresses one of these three requirements**, and explain **why relying on only ONE pattern alone** would leave a major architectural weakness.",
+      "media": [],
+      "questionType": "short_answer",
+      "mcqOptions": [],
+      "mcqCorrectIndices": [],
+      "mcqMultiSelect": false,
+      "acceptedAnswer": "MVC addresses requirement (1) by separating the Model (shared course data/logic) from multiple Views (web, mobile, desktop) and Controllers, so frequent UI changes and new client views do not affect the core data model. Layered Architecture addresses requirement (2) by organizing the system into strict layers (UI, communication/auth, business logic, database) so sensitive grade records reside in protected inner layers and cannot be accessed directly by the UI. Repository Architecture addresses requirement (3) by storing all course data in a central database so independent tools (analytics, notifications, registrar sync) interact only through the repository without direct coupling. Using only one pattern leaves gaps: MVC alone does not prescribe backend security layering or decoupled batch tool coordination; Layered alone does not explicitly support multiple synchronized views on the same model; Repository alone does not isolate sensitive assets behind auth layers or decouple rapidly changing UI views, and introduces a single point of failure.",
+      "workedSolutionMarkdown": "### Step-by-Step Solution\n\n1. **Matching Each Pattern to Its Strength:**\n   - **Requirement 1 (Multiple rapidly changing UIs) -> MVC:** Decouples the **Model** from multiple **Views** and **Controllers**. The team can redesign web, mobile, and desktop UIs every semester without touching core domain logic.\n   - **Requirement 2 (Strict security isolation of grades) -> Layered Architecture:** Places sensitive grade records and DB access in **inner layers**, enforcing authorization/validation in outer layers so the UI can never bypass security.\n   - **Requirement 3 (Decoupled backend tools sharing data) -> Repository Architecture:** All tools read/write the **central repository** and never talk directly to each other, keeping them independent and giving immediate visibility of updates.\n\n2. **Why No Single Pattern Suffices Alone:**\n   - **Only MVC:** Does not enforce inner-layer security boundaries or explain how decoupled background tools coordinate.\n   - **Only Layered:** Does not natively model multiple simultaneous, rapidly evolving views of the same state.\n   - **Only Repository:** Leaves no explicit boundary protecting sensitive grades from client access, does not separate UI presentation concerns, and makes the central store a **single point of failure** requiring a shared schema."
+    },
+    {
+      "slug": "2me3-ch5-q6-interface-decoupling-and-oss-license",
+      "orderIndex": 6,
+      "promptMarkdown": "**Implementation Design & Open-Source License Decision (8 marks)**\n\nYour team is building a **closed-source commercial Java invoicing app**.\n- **(a) (4 marks)** The app currently stores invoices in memory for testing, will later switch to PostgreSQL, and must also support exporting invoices to PDF or CSV. Using **Java interface specification principles** from Week 11-2, sketch clean `interface` definitions (omitting internal data representations) and explain how this lets two sub-teams work **in parallel** and swap implementations safely.\n- **(b) (4 marks)** Your team wants to embed an open-source PDF library. Compare **GPL**, **LGPL**, and **BSD** licenses for two cases: (1) using the library **unmodified**, and (2) **modifying** the library's source code internally while keeping your commercial app closed-source.",
+      "media": [],
+      "questionType": "short_answer",
+      "mcqOptions": [],
+      "mcqCorrectIndices": [],
+      "mcqMultiSelect": false,
+      "acceptedAnswer": "Part (a): Define separate interfaces omitting internal data representations, such as InvoiceRepository (e.g., save(Invoice inv), Optional<Invoice> findById(String id)) and InvoiceExporter (e.g., byte[] export(Invoice inv)). Because interfaces specify only method signatures and hide internal storage (Map, List, SQL connection), one team can build business logic and tests against the interface while another implements PostgreSQL storage or PDF/CSV exporters in parallel, and implementations can be swapped without modifying callers. Part (b): For GPL (strongly reciprocal), you must open-source your entire commercial app in BOTH unmodified and modified cases, so it is incompatible with closed-source distribution. For LGPL (partially reciprocal), you may use the library UNMODIFIED in a closed-source app without publishing your app code, but if you MODIFY the LGPL library itself, you must publish your changes to that library. For BSD (non-reciprocal / permissive), you can use it BOTH unmodified and modified inside a closed-source commercial product with no obligation to republish source code.",
+      "workedSolutionMarkdown": "### Step-by-Step Solution\n\n1. **Part (a) — Java Interface Specification (Hiding Data Representation):**\n   ```java\n   package invoicing.api;\n\n   import java.util.Optional;\n\n   public interface InvoiceRepository {\n       void save(Invoice invoice);\n       Optional<Invoice> findById(String invoiceId);\n   }\n\n   public interface InvoiceExporter {\n       byte[] export(Invoice invoice);\n   }\n   ```\n   - **Why it works:** Neither interface exposes internal data representations (no `HashMap`, `ResultSet`, or byte buffers). Sub-teams can develop `InMemoryInvoiceRepository`, `PostgresInvoiceRepository`, `PdfExporter`, and `CsvExporter` **in parallel** against the stable signatures, and implementations can be swapped without rewriting business logic.\n\n2. **Part (b) — GPL vs. LGPL vs. BSD Trade-offs:**\n   | License | Case 1: Used Unmodified | Case 2: Modified Internally |\n   | --- | --- | --- |\n   | **GPL** | **Not allowed** if keeping app closed-source (must open-source entire app) | **Not allowed** (reciprocal: entire derived app must be open source) |\n   | **LGPL** | **Allowed** in closed-source app without publishing app code | **Must publish modifications** made to the LGPL library itself |\n   | **BSD** | **Allowed** with no obligation to publish code | **Allowed** with no obligation to publish changes |"
+    }
+  ]
+}

@@ -26,6 +26,7 @@ export class ExamSessionController {
   private _carryoverCount: number;
   private _currentIndex: number;
   private _answerText: string;
+  private _selectedOptionIndices: number[];
   private _gradeResult: GradeExamResponse | null;
   private _summary: ExamCompleteResponse | null;
 
@@ -39,6 +40,7 @@ export class ExamSessionController {
     this._carryoverCount = 0;
     this._currentIndex = 0;
     this._answerText = "";
+    this._selectedOptionIndices = [];
     this._gradeResult = null;
     this._summary = null;
   }
@@ -91,6 +93,14 @@ export class ExamSessionController {
     this._answerText = value;
   }
 
+  public get selectedOptionIndices(): number[] {
+    return this._selectedOptionIndices;
+  }
+
+  public set selectedOptionIndices(value: number[]) {
+    this._selectedOptionIndices = [...value];
+  }
+
   public get gradeResult(): GradeExamResponse | null {
     return this._gradeResult;
   }
@@ -131,6 +141,7 @@ export class ExamSessionController {
     this._carryoverCount = data.carryoverCount;
     this._currentIndex = 0;
     this._answerText = "";
+    this._selectedOptionIndices = [];
     this._gradeResult = null;
     this._summary = null;
 
@@ -165,6 +176,7 @@ export class ExamSessionController {
 
     this._currentIndex += 1;
     this._answerText = "";
+    this._selectedOptionIndices = [];
     this._gradeResult = null;
     return true;
   }
@@ -180,6 +192,7 @@ export class ExamSessionController {
     next._carryoverCount = this._carryoverCount;
     next._currentIndex = this._currentIndex;
     next._answerText = this._answerText;
+    next._selectedOptionIndices = [...this._selectedOptionIndices];
     next._gradeResult = this._gradeResult;
     next._summary = this._summary;
     return next;

@@ -1,7 +1,9 @@
 import type {
   CumulativeExamQuestionItem,
   ExamQuestionItem,
+  QuestionType,
 } from "@/lib/types";
+import { McqQuestionHelper, type McqGradeOutcome } from "./McqQuestionHelper";
 import type { MediaItemModel } from "./MediaItemModel";
 
 /**
@@ -15,6 +17,10 @@ export interface ExamQuestionModelInit {
   slug: string;
   promptMarkdown: string;
   media?: MediaItemModel[];
+  questionType?: QuestionType;
+  mcqOptions?: string[];
+  mcqCorrectIndices?: number[];
+  mcqMultiSelect?: boolean;
   acceptedAnswer: string;
   acceptedEmbedding?: number[] | null;
   workedSolutionMarkdown: string;
@@ -38,6 +44,10 @@ export class ExamQuestionModel {
   private _slug: string = "";
   private _promptMarkdown: string = "";
   private _media: MediaItemModel[] = [];
+  private _questionType: QuestionType = "short_answer";
+  private _mcqOptions: string[] = [];
+  private _mcqCorrectIndices: number[] = [];
+  private _mcqMultiSelect: boolean = false;
   private _acceptedAnswer: string = "";
   private _acceptedEmbedding: number[] | null = null;
   private _workedSolutionMarkdown: string = "";
@@ -57,6 +67,10 @@ export class ExamQuestionModel {
     this.slug = params.slug;
     this.promptMarkdown = params.promptMarkdown;
     this.media = params.media ?? [];
+    this.questionType = params.questionType ?? "short_answer";
+    this.mcqOptions = params.mcqOptions ?? [];
+    this.mcqCorrectIndices = params.mcqCorrectIndices ?? [];
+    this.mcqMultiSelect = params.mcqMultiSelect ?? false;
     this.acceptedAnswer = params.acceptedAnswer;
     this.acceptedEmbedding = params.acceptedEmbedding ?? null;
     this.workedSolutionMarkdown = params.workedSolutionMarkdown;
@@ -138,6 +152,43 @@ export class ExamQuestionModel {
 
   set media(value: MediaItemModel[]) {
     this._media = value;
+  }
+
+  get questionType(): QuestionType {
+    return this._questionType;
+  }
+
+  set questionType(value: QuestionType) {
+    if (value !== "short_answer" && value !== "mcq") {
+      throw new Error(`Invalid QuestionType: ${String(value)}`);
+    }
+    this._questionType = value;
+  }
+
+  get mcqOptions(): string[] {
+    return this._mcqOptions;
+  }
+
+  set mcqOptions(value: string[]) {
+    this._mcqOptions = Array.isArray(value) ? [...value] : [];
+  }
+
+  get mcqCorrectIndices(): number[] {
+    return this._mcqCorrectIndices;
+  }
+
+  set mcqCorrectIndices(value: number[]) {
+    this._mcqCorrectIndices = McqQuestionHelper.normalizeIndices(
+      Array.isArray(value) ? value : []
+    );
+  }
+
+  get mcqMultiSelect(): boolean {
+    return this._mcqMultiSelect;
+  }
+
+  set mcqMultiSelect(value: boolean) {
+    this._mcqMultiSelect = Boolean(value);
   }
 
   get acceptedAnswer(): string {
@@ -231,7 +282,18 @@ export class ExamQuestionModel {
   }
 
   /**
-   * Serializes into a chapter exam DTO (excluding reference answer/embedding).
+   * Deterministically grades an MCQ selection against `mcqCorrectIndices`.
+   */
+  gradeMcqSelection(selectedIndices: number[]): McqGradeOutcome {
+    return McqQuestionHelper.gradeSelection(
+      selectedIndices,
+      this._mcqCorrectIndices
+    );
+  }
+
+  /**
+   * Serializes into a chapter exam DTO (excluding reference answer, embedding,
+   * and `mcqCorrectIndices`).
    */
   toExamQuestionDTO(): ExamQuestionItem {
     return {
@@ -241,6 +303,9 @@ export class ExamQuestionModel {
       slug: this._slug,
       promptMarkdown: this._promptMarkdown,
       media: this._media.map((item) => item.toDTO()),
+      questionType: this._questionType,
+      mcqOptions: [...this._mcqOptions],
+      mcqMultiSelect: this._mcqMultiSelect,
       workedSolutionMarkdown: this._workedSolutionMarkdown,
       isCarryover: this._isCarryover,
       originChapterNumber: this._originChapterNumber,
@@ -249,7 +314,8 @@ export class ExamQuestionModel {
   }
 
   /**
-   * Serializes into a cumulative final exam DTO.
+   * Serializes into a cumulative final exam DTO (excluding reference answer,
+   * embedding, and `mcqCorrectIndices`).
    */
   toCumulativeExamQuestionDTO(): CumulativeExamQuestionItem {
     return {
@@ -259,6 +325,9 @@ export class ExamQuestionModel {
       slug: this._slug,
       promptMarkdown: this._promptMarkdown,
       media: this._media.map((item) => item.toDTO()),
+      questionType: this._questionType,
+      mcqOptions: [...this._mcqOptions],
+      mcqMultiSelect: this._mcqMultiSelect,
       workedSolutionMarkdown: this._workedSolutionMarkdown,
       originChapterNumber: this._originChapterNumber,
       chapterTitle: this._chapterTitle,

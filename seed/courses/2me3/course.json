@@ -1,0 +1,10 @@
+{
+  "slug": "2me3",
+  "code": "COMPSCI 2ME3",
+  "title": "Introduction to Software Development",
+  "description": "Master Java syntax and OOP constructs, UML modeling, software processes and Agile, GoF design patterns, software architecture, testing, and evolution with mixed MCQ and short-answer practice. All modules and chapter exams are unlocked from the start.",
+  "hasCumulativeExam": true,
+  "unlockAllChapters": true,
+  "unlockAllExams": true,
+  "displayOrder": 3
+}

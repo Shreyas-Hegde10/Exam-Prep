@@ -35,16 +35,72 @@ export const MediaItemSchema = z.object({
     .transform((value) => value ?? undefined),
 });
 
-export const MicroconceptSeedSchema = z.object({
-  slug: z.string().min(1),
-  title: z.string().min(1),
-  explanationMarkdown: z.string().min(1),
-  examplesMarkdown: z.string(),
-  media: z.array(MediaItemSchema).default([]),
-  prompt: z.string().min(1),
-  acceptedAnswer: z.string().min(1),
-  workedSolutionMarkdown: z.string().min(1),
-});
+function validateMcqSeedFields(
+  item: {
+    questionType: "short_answer" | "mcq";
+    mcqOptions: string[];
+    mcqCorrectIndices: number[];
+    mcqMultiSelect: boolean;
+  },
+  ctx: z.RefinementCtx
+): void {
+  if (item.questionType !== "mcq") {
+    return;
+  }
+
+  if (item.mcqOptions.length < 2) {
+    ctx.addIssue({
+      code: "custom",
+      path: ["mcqOptions"],
+      message: "MCQ items must provide at least 2 options.",
+    });
+  }
+
+  if (item.mcqCorrectIndices.length < 1) {
+    ctx.addIssue({
+      code: "custom",
+      path: ["mcqCorrectIndices"],
+      message: "MCQ items must provide at least 1 correct option index.",
+    });
+  }
+
+  for (let i = 0; i < item.mcqCorrectIndices.length; i += 1) {
+    const idx = item.mcqCorrectIndices[i];
+    if (idx >= item.mcqOptions.length) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["mcqCorrectIndices", i],
+        message: `Correct option index ${idx} is out of bounds for ${item.mcqOptions.length} options.`,
+      });
+    }
+  }
+
+  if (!item.mcqMultiSelect && item.mcqCorrectIndices.length !== 1) {
+    ctx.addIssue({
+      code: "custom",
+      path: ["mcqCorrectIndices"],
+      message:
+        "Single-select MCQ items (mcqMultiSelect=false) must have exactly 1 correct option index.",
+    });
+  }
+}
+
+export const MicroconceptSeedSchema = z
+  .object({
+    slug: z.string().min(1),
+    title: z.string().min(1),
+    explanationMarkdown: z.string().min(1),
+    examplesMarkdown: z.string(),
+    media: z.array(MediaItemSchema).default([]),
+    prompt: z.string().min(1),
+    questionType: z.enum(["short_answer", "mcq"]).default("short_answer"),
+    mcqOptions: z.array(z.string().min(1)).default([]),
+    mcqCorrectIndices: z.array(z.number().int().min(0)).default([]),
+    mcqMultiSelect: z.boolean().default(false),
+    acceptedAnswer: z.string().min(1),
+    workedSolutionMarkdown: z.string().min(1),
+  })
+  .superRefine(validateMcqSeedFields);
 
 export const ConceptSeedSchema = z.object({
   slug: z.string().min(1),
@@ -62,14 +118,20 @@ export const ChapterSeedSchema = z.object({
   concepts: z.array(ConceptSeedSchema).min(1),
 });
 
-export const ExamQuestionSeedSchema = z.object({
-  slug: z.string().min(1),
-  orderIndex: z.number().int().min(0),
-  promptMarkdown: z.string().min(1),
-  media: z.array(MediaItemSchema).default([]),
-  acceptedAnswer: z.string().min(1),
-  workedSolutionMarkdown: z.string().min(1),
-});
+export const ExamQuestionSeedSchema = z
+  .object({
+    slug: z.string().min(1),
+    orderIndex: z.number().int().min(0),
+    promptMarkdown: z.string().min(1),
+    media: z.array(MediaItemSchema).default([]),
+    questionType: z.enum(["short_answer", "mcq"]).default("short_answer"),
+    mcqOptions: z.array(z.string().min(1)).default([]),
+    mcqCorrectIndices: z.array(z.number().int().min(0)).default([]),
+    mcqMultiSelect: z.boolean().default(false),
+    acceptedAnswer: z.string().min(1),
+    workedSolutionMarkdown: z.string().min(1),
+  })
+  .superRefine(validateMcqSeedFields);
 
 export const ExamSeedSchema = z.object({
   chapterNumber: z.number().int().min(1),

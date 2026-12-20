@@ -1,4 +1,5 @@
-import type { FlashcardItem, FlashcardStatus } from "@/lib/types";
+import type { FlashcardItem, FlashcardStatus, QuestionType } from "@/lib/types";
+import { McqQuestionHelper, type McqGradeOutcome } from "./McqQuestionHelper";
 import type { MediaItemModel } from "./MediaItemModel";
 
 /**
@@ -16,6 +17,10 @@ export interface MicroconceptModelInit {
   examplesMarkdown: string;
   media?: MediaItemModel[];
   prompt: string;
+  questionType?: QuestionType;
+  mcqOptions?: string[];
+  mcqCorrectIndices?: number[];
+  mcqMultiSelect?: boolean;
   acceptedAnswer: string;
   acceptedEmbedding?: number[] | null;
   workedSolutionMarkdown: string;
@@ -43,6 +48,10 @@ export class MicroconceptModel {
   private _examplesMarkdown: string = "";
   private _media: MediaItemModel[] = [];
   private _prompt: string = "";
+  private _questionType: QuestionType = "short_answer";
+  private _mcqOptions: string[] = [];
+  private _mcqCorrectIndices: number[] = [];
+  private _mcqMultiSelect: boolean = false;
   private _acceptedAnswer: string = "";
   private _acceptedEmbedding: number[] | null = null;
   private _workedSolutionMarkdown: string = "";
@@ -66,6 +75,10 @@ export class MicroconceptModel {
     this.examplesMarkdown = params.examplesMarkdown;
     this.media = params.media ?? [];
     this.prompt = params.prompt;
+    this.questionType = params.questionType ?? "short_answer";
+    this.mcqOptions = params.mcqOptions ?? [];
+    this.mcqCorrectIndices = params.mcqCorrectIndices ?? [];
+    this.mcqMultiSelect = params.mcqMultiSelect ?? false;
     this.acceptedAnswer = params.acceptedAnswer;
     this.acceptedEmbedding = params.acceptedEmbedding ?? null;
     this.workedSolutionMarkdown = params.workedSolutionMarkdown;
@@ -188,6 +201,43 @@ export class MicroconceptModel {
     this._prompt = value;
   }
 
+  get questionType(): QuestionType {
+    return this._questionType;
+  }
+
+  set questionType(value: QuestionType) {
+    if (value !== "short_answer" && value !== "mcq") {
+      throw new Error(`Invalid QuestionType: ${String(value)}`);
+    }
+    this._questionType = value;
+  }
+
+  get mcqOptions(): string[] {
+    return this._mcqOptions;
+  }
+
+  set mcqOptions(value: string[]) {
+    this._mcqOptions = Array.isArray(value) ? [...value] : [];
+  }
+
+  get mcqCorrectIndices(): number[] {
+    return this._mcqCorrectIndices;
+  }
+
+  set mcqCorrectIndices(value: number[]) {
+    this._mcqCorrectIndices = McqQuestionHelper.normalizeIndices(
+      Array.isArray(value) ? value : []
+    );
+  }
+
+  get mcqMultiSelect(): boolean {
+    return this._mcqMultiSelect;
+  }
+
+  set mcqMultiSelect(value: boolean) {
+    this._mcqMultiSelect = Boolean(value);
+  }
+
   get acceptedAnswer(): string {
     return this._acceptedAnswer;
   }
@@ -275,6 +325,16 @@ export class MicroconceptModel {
   }
 
   /**
+   * Deterministically grades an MCQ selection against `mcqCorrectIndices`.
+   */
+  gradeMcqSelection(selectedIndices: number[]): McqGradeOutcome {
+    return McqQuestionHelper.gradeSelection(
+      selectedIndices,
+      this._mcqCorrectIndices
+    );
+  }
+
+  /**
    * Returns `true` if the microconcept's status is `"mastered"`.
    */
   isMastered(): boolean {
@@ -282,8 +342,8 @@ export class MicroconceptModel {
   }
 
   /**
-   * Serializes public-safe fields (omitting `acceptedAnswer` and
-   * `acceptedEmbedding`) into a `FlashcardItem` DTO.
+   * Serializes public-safe fields (omitting `acceptedAnswer`,
+   * `acceptedEmbedding`, and `mcqCorrectIndices`) into a `FlashcardItem` DTO.
    */
   toFlashcardItemDTO(): FlashcardItem {
     return {
@@ -298,6 +358,9 @@ export class MicroconceptModel {
       examplesMarkdown: this._examplesMarkdown,
       media: this._media.map((item) => item.toDTO()),
       prompt: this._prompt,
+      questionType: this._questionType,
+      mcqOptions: [...this._mcqOptions],
+      mcqMultiSelect: this._mcqMultiSelect,
       workedSolutionMarkdown: this._workedSolutionMarkdown,
       status: this._status,
       attemptsCount: this._attemptsCount,

@@ -1,0 +1,98 @@
+{
+  "chapterNumber": 4,
+  "questions": [
+    {
+      "slug": "2me3-ch4-q1-req-classification-mcq",
+      "orderIndex": 1,
+      "promptMarkdown": "**Functional vs. Non-Functional Requirements (Week 6-2 Style)**\n\nAn Augmented Reality (AR) mobile escape-room app has the following requirement statements. Which one is a **functional requirement**?",
+      "media": [],
+      "questionType": "mcq",
+      "mcqOptions": [
+        "The app should be able to detect the user's location within the room to display appropriate clues.",
+        "The app must have a loading time of less than 5 seconds.",
+        "The app should maintain high-resolution graphics to create an immersive experience.",
+        "The app must be compatible with both iOS and Android devices."
+      ],
+      "mcqCorrectIndices": [
+        0
+      ],
+      "mcqMultiSelect": false,
+      "acceptedAnswer": "The app should be able to detect the user's location within the room to display appropriate clues.",
+      "workedSolutionMarkdown": "### Solution\n\n**Correct Answer:** *\"The app should be able to detect the user's location within the room to display appropriate clues.\"*\n\n- Detecting the user's location and displaying clues specifies a **service/behavior** the system provides in response to an input (**Functional Requirement**).\n- Loading time `< 5 s` (performance), high-resolution graphics (quality/look-and-feel), and iOS/Android compatibility (portability) are all **Non-Functional Requirements** constraining *how well* or *under what conditions* the system runs."
+    },
+    {
+      "slug": "2me3-ch4-q2-visitor-applicability-mcq",
+      "orderIndex": 2,
+      "promptMarkdown": "**Week 10-3 Lecture Multi-Select — Evaluating Patterns for Operations on Shapes**\n\nYou're building a drawing application where users can create shapes (`Circle`, `Rectangle`, etc.) and perform various operations on them like calculating area, exporting to different formats (`JSON`, `XML`), and rendering. The shape classes **rarely change**, but you **frequently need to add new operations**. Which pattern(s) would be appropriate? *(Select all that apply.)*",
+      "media": [],
+      "questionType": "mcq",
+      "mcqOptions": [
+        "Visitor",
+        "Chain of Responsibility",
+        "Command",
+        "Factory Method"
+      ],
+      "mcqCorrectIndices": [
+        0
+      ],
+      "mcqMultiSelect": true,
+      "acceptedAnswer": "Visitor",
+      "workedSolutionMarkdown": "### Solution\n\n**Correct Answer:** **Visitor** (only)\n\n- **Visitor** is specifically designed for situations where the **object structure rarely changes** (stable `Circle`, `Rectangle` classes) and you **frequently add new operations** (area, JSON export, XML export, rendering) without modifying the shape classes—achieved via **double dispatch** (`shape.accept(visitor)` → `visitor.visitCircle(this)`).\n- **Why the others do not fit:**\n  - *Chain of Responsibility* passes a single request along a chain of handlers until one handles it (e.g., overlapping click events).\n  - *Command* encapsulates requests as objects for queuing, logging, and undo/redo.\n  - *Factory Method* decouples object *creation*, not adding new operations over existing objects."
+    },
+    {
+      "slug": "2me3-ch4-q3-pattern-selection-mcq",
+      "orderIndex": 3,
+      "promptMarkdown": "**Pattern Selection & Justification — Dynamic Visual Features**\n\nIn a shape editor, users need to attach optional visual features (e.g., a coloured border, a drop shadow, a fill pattern) to **any** `AbstractElement` (`Circle`, `Rectangle`, `CompShape`) in **any combination at runtime**, while keeping the result usable anywhere an `AbstractElement` is expected. Which design pattern is the **best** choice, and why?",
+      "media": [],
+      "questionType": "mcq",
+      "mcqOptions": [
+        "Decorator — because wrapping an AbstractElement inside BorderDecorator/ShadowDecorator objects composes optional behaviors dynamically at runtime without an explosion of subclasses.",
+        "Bridge — because it guarantees that only one shared Drawing instance exists across the entire editor.",
+        "Adapter — because it defers loading expensive disk bitmaps until the shape is first drawn.",
+        "Singleton — because it converts an incompatible third-party Polygon.overlaps() method into CollisionDetector.intersect()."
+      ],
+      "mcqCorrectIndices": [
+        0
+      ],
+      "mcqMultiSelect": false,
+      "acceptedAnswer": "Decorator — because wrapping an AbstractElement inside BorderDecorator/ShadowDecorator objects composes optional behaviors dynamically at runtime without an explosion of subclasses.",
+      "workedSolutionMarkdown": "### Solution\n\n**Correct Answer:** **Decorator**\n\n- **Decorator** wraps any `AbstractElement` in one or more wrapper classes (`ShapeDecorator` subclasses such as `BorderDecorator`, `ShadowDecorator`, `FillDecorator`) that conform to the exact same `AbstractElement` interface. Features can be added, removed, or combined in any order at runtime (e.g., `new ShadowDecorator(new BorderDecorator(new Circle()))`) without creating $2^k$ subclasses.\n- *(Notice the distractors also intentionally mismatch the other patterns' intents: single instance is **Singleton**, lazy disk loading is **Virtual Proxy**, and converting `overlaps()` to `intersect()` is **Adapter**.)*"
+    },
+    {
+      "slug": "2me3-ch4-q4-shape-composite-iterator-singleton",
+      "orderIndex": 4,
+      "promptMarkdown": "**Applying Composite, Iterator & Singleton to the Shape Hierarchy (12 marks)**\n\n*(Modeled on `practice_questions.txt`)*\n\nRecall the shape classes `Point`, `LineSeg`, `Circle`, and `Rectangle`, each extending `AbstractElement` and implementing `CollisionDetector` (`intersect(...)`).\n\n- **(a) Composite (4 marks):** Design `CompShape` so it can hold both primitive shapes and nested `CompShape`s and be treated identically to a primitive. Give a short Java sketch of `CompShape.intersect(...)`, explain why the client needs no type checks, and state **one advantage** and **one awkwardness/limitation**.\n- **(b) Iterator (4 marks):** Show how clients traverse every component inside `CompShape` in insertion order without exposing its internal `List` (naming the Java interfaces/methods), and state **one advantage** of separating traversal from `CompShape`.\n- **(c) Singleton (4 marks):** Design a single shared `Drawing` object holding the editor's current shape. State the **three Java constructs** that guarantee one instance, explain why a public constructor is forbidden, and state **one drawback/risk**.",
+      "media": [],
+      "questionType": "short_answer",
+      "mcqOptions": [],
+      "mcqCorrectIndices": [],
+      "mcqMultiSelect": false,
+      "acceptedAnswer": "Part (a) Composite: CompShape extends AbstractElement (and implements CollisionDetector) and holds a private List<AbstractElement> children with add/remove methods. Its intersect(other) method loops through children and recursively calls child.intersect(other), returning true if any child intersects. Because both primitives and CompShape share the same AbstractElement/CollisionDetector type, polymorphism lets clients call intersect uniformly without instanceof checks. Advantage: simplifies client code and supports arbitrary tree nesting. Awkwardness: declaring add/remove on AbstractElement forces leaf classes to implement meaningless methods (transparency), while placing them only on CompShape breaks uniformity during construction (safety); cyclic containment risks infinite recursion. Part (b) Iterator: CompShape implements Iterable<AbstractElement> and overrides iterator() to return a private CompShapeIterator implementing Iterator<AbstractElement> with hasNext() and next() (tracking an index cursor). Clients walk components with while (it.hasNext()) { it.next(); } or a for-each loop. Advantage: hides internal storage so it can change without breaking clients and enables multiple independent concurrent traversals. Part (c) Singleton: Drawing uses (1) a private static Drawing uniqueInstance field, (2) a private Drawing() constructor so external code cannot call new Drawing(), and (3) a public static Drawing getInstance() method that lazily creates and returns the single instance. Drawback: introduces global state/tight coupling, hinders unit testing, violates SRP, and naive lazy initialization is not thread-safe.",
+      "workedSolutionMarkdown": "### Step-by-Step Solution\n\n#### (a) Composite — `CompShape`\n```java\npublic class CompShape extends AbstractElement {\n    private final List<AbstractElement> children = new ArrayList<>();\n    public void add(AbstractElement e)    { children.add(e); }\n    public void remove(AbstractElement e) { children.remove(e);\n    }\n    @Override\n    public boolean intersect(AbstractElement other) {\n        for (AbstractElement child : children) {\n            if (child.intersect(other)) return true;\n        }\n        return false;\n    }\n}\n```\n- **Why no client type checks:** Both leaves (`Circle`, `Point`, etc.) and `CompShape` conform to `AbstractElement` / `CollisionDetector`, so `shape.intersect(other)` works polymorphically on either.\n- **Advantage:** Simple, uniform client code; easy to nest arbitrarily deep shape groups.\n- **Awkwardness:** Transparency vs. safety trade-off for `add()`/`remove()` (leaves shouldn't have children), and potential infinite recursion if a `CompShape` contains itself.\n\n#### (b) Iterator — Traversing `CompShape`\n- Make `CompShape` implement **`Iterable<AbstractElement>`** with `public Iterator<AbstractElement> iterator()`.\n- Return an inner **`CompShapeIterator implements Iterator<AbstractElement>`** maintaining `private int index = 0;` and implementing **`boolean hasNext()`** and **`AbstractElement next()`**.\n- **Client usage:** `while (it.hasNext()) { it.next().draw(); }` or `for (AbstractElement s : group) { s.draw(); }`.\n- **Advantage:** Hides internal storage (`ArrayList` vs. array) and allows **multiple independent traversals** simultaneously.\n\n#### (c) Singleton — Shared `Drawing`\n```java\npublic class Drawing {\n    private static Drawing uniqueInstance = null; // 1. private static field\n    private AbstractElement currentShape;\n    private Drawing() {}                          // 2. private constructor\n    public static Drawing getInstance() {         // 3. public static accessor\n        if (uniqueInstance == null) {\n            uniqueInstance = new Drawing();\n        }\n        return uniqueInstance;\n    }\n}\n```\n- **Why no public constructor:** External callers could invoke `new Drawing()`, creating multiple instances and breaking the single-instance invariant.\n- **One drawback:** Hidden global state / tight coupling, harder unit testing (shared state leaks between tests), violates SRP, or race conditions in multithreaded code without synchronization."
+    },
+    {
+      "slug": "2me3-ch4-q5-shape-creational-justification",
+      "orderIndex": 5,
+      "promptMarkdown": "**Evaluating Creational Patterns on the Shape Editor (9 marks)**\n\n*(Modeled on `practice_questions.txt`)*\n\nFor each requirement below, name the **most appropriate Creational design pattern**, justify why it fits better than the other two creational patterns listed here, and sketch its key Java interface/method signature:\n\n1. **(3 marks)** Creating primitive shapes from a one-letter code read from an input file (`'C'` for `Circle`, `'R'` for `Rectangle`) so the client never calls shape constructors directly.\n2. **(3 marks)** Rendering shapes in two complete, matched families of objects—a **Screen** family and a **Printer** family—where the client chooses one family at startup and obtains consistent rendering objects from it.\n3. **(3 marks)** Assembling a `CompShape` from many components plus optional settings (`name`, `boundingBox`, `locked`), producing the finished object only once configuration is complete.",
+      "media": [],
+      "questionType": "short_answer",
+      "mcqOptions": [],
+      "mcqCorrectIndices": [],
+      "mcqMultiSelect": false,
+      "acceptedAnswer": "1. Factory Method: decouples client code from calling concrete shape constructors directly by delegating single-object creation to a factory method (e.g., AbstractElement createShape(char code) or overridden creator subclasses). Adding new shape codes extends the factory without modifying clients. 2. Abstract Factory: unlike Factory Method (which creates a single product), Abstract Factory bundles a suite of creation methods (e.g., ScreenRendererFactory and PrinterRendererFactory implementing ShapeRendererFactory) to create entire matched families of related objects, guaranteeing that Screen and Printer renderers are never accidentally mixed. 3. Builder: separates step-by-step construction of a complex CompShape from its final representation, cleanly handling optional parameters (name, boundingBox, locked) via fluent methods (e.g., new CompShape.Builder().name(...).add(...).locked(true).build()) instead of confusing telescoping constructors.",
+      "workedSolutionMarkdown": "### Step-by-Step Solution\n\n1. **Factory Method (`'C'` / `'R'` input file codes):**\n   - **Justification:** Decouples client code from concrete constructors (`new Circle()`, `new Rectangle()`) for creating a **single** product type. Abstract Factory is overkill (no multi-object family), and Builder is unnecessary for simple single-primitive creation.\n   - **Java sketch:** `public AbstractElement createShape(char code)` (or abstract `ShapeCreator { protected abstract AbstractElement createShape(); }`).\n\n2. **Abstract Factory (Screen vs. Printer families):**\n   - **Justification:** Creates **families of related/dependent objects** together and **enforces consistency**—once configured with `ScreenRendererFactory` or `PrinterRendererFactory`, the client cannot accidentally mix a screen circle renderer with a printer rectangle renderer. Factory Method only creates one object type at a time.\n   - **Java sketch:**\n     ```java\n     interface ShapeRendererFactory {\n         CircleRenderer createCircleRenderer();\n         RectRenderer   createRectRenderer();\n     }\n     ```\n\n3. **Builder (Complex `CompShape` with optional settings):**\n   - **Justification:** Avoids telescoping constructors with many optional parameters (`name`, `boundingBox`, `locked`) and lets the client add parts step by step, returning the finalized `CompShape` only when `.build()` is called.\n   - **Java sketch:**\n     ```java\n     CompShape s = new CompShape.Builder()\n         .name(\"Room\").locked(true).add(new Rectangle()).build();\n     ```"
+    },
+    {
+      "slug": "2me3-ch4-q6-shape-structural-behavioral-design",
+      "orderIndex": 6,
+      "promptMarkdown": "**Structural & Behavioral Pattern Design Justifications (12 marks)**\n\n*(Modeled on `practice_questions.txt`)*\n\nFor each scenario in the shape editor, identify the **best GoF design pattern**, state **its category** (Structural or Behavioral), explain **how** it solves the problem using the main participants/Java mechanism, and state **one alternative/naive design it improves upon**:\n\n1. **(3 marks)** Reusing a third-party `Polygon` class that exposes `overlaps(Polygon)` instead of `intersect(...)` wherever `AbstractElement` / `CollisionDetector` is expected.\n2. **(3 marks)** Supporting both `ASCII` and `Pixel` rendering engines across all shapes so shapes and renderers can be extended independently.\n3. **(3 marks)** Implementing **undo/redo** for user actions (`add`, `remove`, `move` a shape) stored in a history list.\n4. **(3 marks)** Passing a canvas click starting at the frontmost shape under the cursor; if it does not handle the click, the next shape underneath gets a chance until one handles it or none do.",
+      "media": [],
+      "questionType": "short_answer",
+      "mcqOptions": [],
+      "mcqCorrectIndices": [],
+      "mcqMultiSelect": false,
+      "acceptedAnswer": "1. Adapter (Structural): PolygonAdapter implements CollisionDetector (extends AbstractElement), holds a private Polygon adaptee field (object adapter), and translates intersect(other) calls into adaptee.overlaps(...). Avoids rewriting client code or modifying the third-party library. 2. Bridge (Structural): Shape (Abstraction) holds a reference to a Renderer (Implementor) interface implemented by AsciiRenderer and PixelRenderer. Refined abstractions (Circle, Rectangle) delegate drawing to renderer. Avoids M x N subclass explosion (AsciiCircle, PixelCircle, etc.) and lets shapes and renderers vary independently (M + N classes). 3. Command (Behavioral): Encapsulates each action (AddShapeCommand, RemoveShapeCommand, MoveShapeCommand) as an object implementing execute() and undo(), stored in undo/redo stacks by an Invoker. Avoids hardcoding action logic and giant switch statements inside the UI/editor and makes undo/redo straightforward. 4. Chain of Responsibility (Behavioral): Links shapes via a next/successor reference from frontmost to backmost. handleClick(x, y) handles the event if the shape claims it; otherwise forwards to next.handleClick(x, y). Decouples the click sender from knowing which specific shape will handle the click at runtime.",
+      "workedSolutionMarkdown": "### Step-by-Step Solution\n\n1. **Adapter (Structural):**\n   - **How:** `PolygonAdapter` (Adapter) extends `AbstractElement` / implements `CollisionDetector` (Target), wraps a `private final Polygon adaptee` (Adaptee), and delegates `intersect(other)` → `adaptee.overlaps(...)`.\n   - **Improves upon:** Rewriting every client call site or modifying read-only third-party source code.\n\n2. **Bridge (Structural):**\n   - **How:** `Shape` (Abstraction) holds a `protected Renderer renderer` (Implementor) field. `Circle`/`Rectangle` delegate drawing primitives to `renderer`, while `AsciiRenderer`/`PixelRenderer` implement `Renderer`.\n   - **Improves upon:** Rigid inheritance creating **$M \\times N$ subclasses** (`AsciiCircle`, `PixelRectangle`, ...); Bridge reduces this to **$M + N$ classes**.\n\n3. **Command (Behavioral):**\n   - **How:** Define `interface Command { void execute(); void undo(); }` with concrete classes (`AddShapeCommand`, `RemoveShapeCommand`, `MoveShapeCommand`) binding a `Receiver` (`Drawing`) to its action. An `Invoker` executes commands and tracks `undoStack` and `redoStack`.\n   - **Improves upon:** Tightly coupling UI menus directly to editor methods with brittle ad-hoc undo state logic.\n\n4. **Chain of Responsibility (Behavioral):**\n   - **How:** Shapes act as `Handler`s linked via a `next` successor reference from frontmost to backmost. `handleClick(x, y)` either consumes the click or forwards it to `next.handleClick(x, y)`.\n   - **Improves upon:** Centralizing hit-testing and dispatch logic in the canvas or tightly coupling click senders to a specific receiver shape."
+    }
+  ]
+}

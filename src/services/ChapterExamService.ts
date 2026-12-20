@@ -10,6 +10,8 @@ import {
   CarryoverItemModel,
   ExamAttemptModel,
   ExamScoreBreakdownModel,
+  GradeResultModel,
+  McqQuestionHelper,
 } from "@/models";
 import type {
   ChapterRepository,
@@ -225,18 +227,41 @@ export class ChapterExamService {
       };
     }
 
-    const gradeResult = await this._grader.gradeExam(
-      userAnswer,
-      question.acceptedEmbedding,
-      question.workedSolutionMarkdown
-    );
+    const isMcq = question.questionType === "mcq";
+    let gradeResult: GradeResultModel;
+    let recordedAnswer: string;
+    let correctOptionIndices: number[] | undefined;
+
+    if (isMcq) {
+      const selectedIndices = request.selectedOptionIndices ?? [];
+      const outcome = question.gradeMcqSelection(selectedIndices);
+      gradeResult = new GradeResultModel(
+        outcome.isCorrect,
+        outcome.score,
+        outcome.threshold,
+        question.workedSolutionMarkdown
+      );
+      recordedAnswer = McqQuestionHelper.formatSelectedAnswerSummary(
+        selectedIndices,
+        question.mcqOptions,
+        userAnswer
+      );
+      correctOptionIndices = [...question.mcqCorrectIndices];
+    } else {
+      gradeResult = await this._grader.gradeExam(
+        userAnswer,
+        question.acceptedEmbedding,
+        question.workedSolutionMarkdown
+      );
+      recordedAnswer = userAnswer;
+    }
 
     const { queuedForNextChapter, retiredFromCarryover } =
       await this._dbManager.runAsUser(userId, async (tx) => {
         const attempt = new ExamAttemptModel({
           examChapterNumber,
           questionId: question.id,
-          userAnswer,
+          userAnswer: recordedAnswer,
           similarityScore: gradeResult.score,
           isCorrect: gradeResult.isCorrect,
           originChapterNumber: question.originChapterNumber,
@@ -291,6 +316,7 @@ export class ChapterExamService {
         workedSolutionMarkdown: gradeResult.workedSolutionMarkdown,
         queuedForNextChapter,
         retiredFromCarryover,
+        ...(correctOptionIndices !== undefined ? { correctOptionIndices } : {}),
       },
     };
   }

@@ -11,6 +11,7 @@ import {
   CarryoverItemModel,
   ExamAttemptModel,
   ExamQuestionModel,
+  McqQuestionHelper,
   MediaItemModel,
 } from "@/models";
 
@@ -56,6 +57,10 @@ export class ExamRepository {
         slug: examQuestions.slug,
         promptMarkdown: examQuestions.promptMarkdown,
         mediaJson: examQuestions.mediaJson,
+        questionType: examQuestions.questionType,
+        mcqOptionsJson: examQuestions.mcqOptionsJson,
+        mcqCorrectIndicesJson: examQuestions.mcqCorrectIndicesJson,
+        mcqMultiSelect: examQuestions.mcqMultiSelect,
         acceptedAnswer: examQuestions.acceptedAnswer,
         acceptedEmbedding: examQuestions.acceptedEmbedding,
         workedSolutionMarkdown: examQuestions.workedSolutionMarkdown,
@@ -79,6 +84,12 @@ export class ExamRepository {
       slug: row.slug,
       promptMarkdown: row.promptMarkdown,
       media: MediaItemModel.parseJsonList(row.mediaJson),
+      questionType: row.questionType,
+      mcqOptions: McqQuestionHelper.parseStringArrayJson(row.mcqOptionsJson),
+      mcqCorrectIndices: McqQuestionHelper.parseNumberArrayJson(
+        row.mcqCorrectIndicesJson
+      ),
+      mcqMultiSelect: row.mcqMultiSelect,
       acceptedAnswer: row.acceptedAnswer,
       acceptedEmbedding: row.acceptedEmbedding ?? null,
       workedSolutionMarkdown: row.workedSolutionMarkdown,
@@ -106,6 +117,10 @@ export class ExamRepository {
         slug: examQuestions.slug,
         promptMarkdown: examQuestions.promptMarkdown,
         mediaJson: examQuestions.mediaJson,
+        questionType: examQuestions.questionType,
+        mcqOptionsJson: examQuestions.mcqOptionsJson,
+        mcqCorrectIndicesJson: examQuestions.mcqCorrectIndicesJson,
+        mcqMultiSelect: examQuestions.mcqMultiSelect,
         acceptedAnswer: examQuestions.acceptedAnswer,
         acceptedEmbedding: examQuestions.acceptedEmbedding,
         workedSolutionMarkdown: examQuestions.workedSolutionMarkdown,
@@ -123,6 +138,14 @@ export class ExamRepository {
           slug: row.slug,
           promptMarkdown: row.promptMarkdown,
           media: MediaItemModel.parseJsonList(row.mediaJson),
+          questionType: row.questionType,
+          mcqOptions: McqQuestionHelper.parseStringArrayJson(
+            row.mcqOptionsJson
+          ),
+          mcqCorrectIndices: McqQuestionHelper.parseNumberArrayJson(
+            row.mcqCorrectIndicesJson
+          ),
+          mcqMultiSelect: row.mcqMultiSelect,
           acceptedAnswer: row.acceptedAnswer,
           acceptedEmbedding: row.acceptedEmbedding ?? null,
           workedSolutionMarkdown: row.workedSolutionMarkdown,
@@ -153,6 +176,10 @@ export class ExamRepository {
         slug: examQuestions.slug,
         promptMarkdown: examQuestions.promptMarkdown,
         mediaJson: examQuestions.mediaJson,
+        questionType: examQuestions.questionType,
+        mcqOptionsJson: examQuestions.mcqOptionsJson,
+        mcqCorrectIndicesJson: examQuestions.mcqCorrectIndicesJson,
+        mcqMultiSelect: examQuestions.mcqMultiSelect,
         acceptedAnswer: examQuestions.acceptedAnswer,
         acceptedEmbedding: examQuestions.acceptedEmbedding,
         workedSolutionMarkdown: examQuestions.workedSolutionMarkdown,
@@ -184,6 +211,14 @@ export class ExamRepository {
           slug: row.slug,
           promptMarkdown: row.promptMarkdown,
           media: MediaItemModel.parseJsonList(row.mediaJson),
+          questionType: row.questionType,
+          mcqOptions: McqQuestionHelper.parseStringArrayJson(
+            row.mcqOptionsJson
+          ),
+          mcqCorrectIndices: McqQuestionHelper.parseNumberArrayJson(
+            row.mcqCorrectIndicesJson
+          ),
+          mcqMultiSelect: row.mcqMultiSelect,
           acceptedAnswer: row.acceptedAnswer,
           acceptedEmbedding: row.acceptedEmbedding ?? null,
           workedSolutionMarkdown: row.workedSolutionMarkdown,
@@ -312,6 +347,10 @@ export class ExamRepository {
         slug: examQuestions.slug,
         promptMarkdown: examQuestions.promptMarkdown,
         mediaJson: examQuestions.mediaJson,
+        questionType: examQuestions.questionType,
+        mcqOptionsJson: examQuestions.mcqOptionsJson,
+        mcqCorrectIndicesJson: examQuestions.mcqCorrectIndicesJson,
+        mcqMultiSelect: examQuestions.mcqMultiSelect,
         acceptedAnswer: examQuestions.acceptedAnswer,
         acceptedEmbedding: examQuestions.acceptedEmbedding,
         workedSolutionMarkdown: examQuestions.workedSolutionMarkdown,
@@ -344,6 +383,14 @@ export class ExamRepository {
           slug: row.slug,
           promptMarkdown: row.promptMarkdown,
           media: MediaItemModel.parseJsonList(row.mediaJson),
+          questionType: row.questionType,
+          mcqOptions: McqQuestionHelper.parseStringArrayJson(
+            row.mcqOptionsJson
+          ),
+          mcqCorrectIndices: McqQuestionHelper.parseNumberArrayJson(
+            row.mcqCorrectIndicesJson
+          ),
+          mcqMultiSelect: row.mcqMultiSelect,
           acceptedAnswer: row.acceptedAnswer,
           acceptedEmbedding: row.acceptedEmbedding ?? null,
           workedSolutionMarkdown: row.workedSolutionMarkdown,

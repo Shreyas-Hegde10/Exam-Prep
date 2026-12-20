@@ -15,6 +15,7 @@ import {
   SkipForward,
   XCircle,
 } from "lucide-react";
+import { McqOptionList } from "@/components/McqOptionList";
 import { RichContent } from "@/components/RichContent";
 import {
   GradingErrorBanner,
@@ -226,6 +227,7 @@ export default function StudyWorkspace({
     currentIndex,
     step: viewStep,
     answerText,
+    selectedOptionIndices,
     gradeResult,
   } = session;
 
@@ -356,14 +358,28 @@ export default function StudyWorkspace({
       return;
     }
 
+    const isMcq = currentCard.questionType === "mcq";
+    if (isMcq && selectedOptionIndices.length === 0) {
+      setGradingError("Please select at least one option before submitting.");
+      return;
+    }
+
     setIsSubmitting(true);
     setGradingError(null);
 
     try {
-      const result = await apiClient.gradeFlashcard({
-        microconceptId: currentCard.id,
-        userAnswer: answerText,
-      });
+      const result = await apiClient.gradeFlashcard(
+        isMcq
+          ? {
+              microconceptId: currentCard.id,
+              userAnswer: "",
+              selectedOptionIndices,
+            }
+          : {
+              microconceptId: currentCard.id,
+              userAnswer: answerText,
+            }
+      );
 
       setSession((prev) => {
         const next = prev.clone();
@@ -389,7 +405,7 @@ export default function StudyWorkspace({
                 ...item,
                 status: result.status,
                 attemptsCount: item.attemptsCount + 1,
-                lastUserAnswer: answerText,
+                lastUserAnswer: isMcq ? "" : answerText,
                 lastSimilarityScore: result.score,
                 workedSolutionMarkdown:
                   result.workedSolutionMarkdown || item.workedSolutionMarkdown,
@@ -404,13 +420,17 @@ export default function StudyWorkspace({
       }
       setGradingError(
         err instanceof Error
-          ? `${err.message}. Your typed answer has been preserved.`
-          : "Network error while grading. Your typed answer has been preserved."
+          ? isMcq
+            ? `${err.message}. Your selection has been preserved.`
+            : `${err.message}. Your typed answer has been preserved.`
+          : isMcq
+            ? "Network error while grading. Your selection has been preserved."
+            : "Network error while grading. Your typed answer has been preserved."
       );
     } finally {
       setIsSubmitting(false);
     }
-  }, [answerText, currentCard, isSubmitting, totalCount]);
+  }, [answerText, currentCard, isSubmitting, selectedOptionIndices, totalCount]);
 
   const handleOpenRecall = useCallback(() => {
     setGradingError(null);
@@ -427,14 +447,15 @@ export default function StudyWorkspace({
     setSession((prev) => {
       const next = prev.clone();
       next.gradeResult = null;
+      next.selectedOptionIndices = [];
       return next;
     });
-    if (typeof window !== "undefined") {
+    if (typeof window !== "undefined" && currentCard?.questionType !== "mcq") {
       window.requestAnimationFrame(() => {
         textareaRef.current?.focus();
       });
     }
-  }, []);
+  }, [currentCard?.questionType]);
 
   const handlePrevious = useCallback(() => {
     if (isSubmitting || currentIndex <= 0) {
@@ -446,6 +467,7 @@ export default function StudyWorkspace({
     const prevCard = next.getCurrentCard();
     next.step = next.mode === "remediation" ? "recall" : "study";
     next.gradeResult = null;
+    next.selectedOptionIndices = [];
     next.answerText =
       !prevCard || prevCard.status === "unseen"
         ? ""
@@ -1052,36 +1074,59 @@ export default function StudyWorkspace({
                   </div>
                 </div>
 
-                <div>
-                  <label
-                    htmlFor="flashcard-answer"
-                    className="block text-sm font-medium text-slate-800"
-                  >
-                    Your Explanation
-                  </label>
-                  <textarea
-                    ref={textareaRef}
-                    id="flashcard-answer"
-                    rows={5}
-                    value={answerText}
-                    onChange={(event) => {
-                      const value = event.target.value;
-                      setSession((prev) => {
-                        const next = prev.clone();
-                        next.answerText = value;
-                        return next;
-                      });
-                    }}
-                    readOnly={gradeResult !== null}
-                    placeholder="Write your explanation in your own words..."
-                    className={[
-                      "mt-2 w-full rounded-lg border px-3.5 py-2.5 text-sm leading-relaxed text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-slate-900",
-                      gradeResult !== null
-                        ? "border-slate-200 bg-slate-50 text-slate-700"
-                        : "border-slate-300 bg-white",
-                    ].join(" ")}
-                  />
-                </div>
+                {currentCard.questionType === "mcq" ? (
+                  <div>
+                    <p className="mb-2 block text-sm font-medium text-slate-800">
+                      Your Answer
+                    </p>
+                    <McqOptionList
+                      options={currentCard.mcqOptions}
+                      multiSelect={currentCard.mcqMultiSelect}
+                      selectedIndices={selectedOptionIndices}
+                      onChange={(nextIndices) => {
+                        setGradingError(null);
+                        setSession((prev) => {
+                          const next = prev.clone();
+                          next.selectedOptionIndices = nextIndices;
+                          return next;
+                        });
+                      }}
+                      disabled={isSubmitting || gradeResult !== null}
+                      correctIndices={gradeResult?.correctOptionIndices}
+                    />
+                  </div>
+                ) : (
+                  <div>
+                    <label
+                      htmlFor="flashcard-answer"
+                      className="block text-sm font-medium text-slate-800"
+                    >
+                      Your Explanation
+                    </label>
+                    <textarea
+                      ref={textareaRef}
+                      id="flashcard-answer"
+                      rows={5}
+                      value={answerText}
+                      onChange={(event) => {
+                        const value = event.target.value;
+                        setSession((prev) => {
+                          const next = prev.clone();
+                          next.answerText = value;
+                          return next;
+                        });
+                      }}
+                      readOnly={gradeResult !== null}
+                      placeholder="Write your explanation in your own words..."
+                      className={[
+                        "mt-2 w-full rounded-lg border px-3.5 py-2.5 text-sm leading-relaxed text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-slate-900",
+                        gradeResult !== null
+                          ? "border-slate-200 bg-slate-50 text-slate-700"
+                          : "border-slate-300 bg-white",
+                      ].join(" ")}
+                    />
+                  </div>
+                )}
 
                 {gradingError && (
                   <GradingErrorBanner
@@ -1132,21 +1177,29 @@ export default function StudyWorkspace({
                                 : "text-amber-950",
                             ].join(" ")}
                           >
-                            {gradeResult.isCorrect ? "Mastered" : "Needs Retry"}
+                            {currentCard.questionType === "mcq"
+                              ? gradeResult.isCorrect
+                                ? "Correct — Multiple Choice"
+                                : "Incorrect — Multiple Choice"
+                              : gradeResult.isCorrect
+                                ? "Mastered"
+                                : "Needs Retry"}
                           </p>
-                          <p
-                            className={[
-                              "mt-0.5 font-mono text-xs tabular-nums",
-                              gradeResult.isCorrect
-                                ? "text-emerald-900"
-                                : "text-amber-900",
-                            ].join(" ")}
-                          >
-                            Similarity: {gradeResult.score.toFixed(2)} (
-                            {Math.round(gradeResult.score * 100)}%) · Threshold:{" "}
-                            {gradeResult.threshold.toFixed(2)} (
-                            {Math.round(gradeResult.threshold * 100)}%)
-                          </p>
+                          {currentCard.questionType !== "mcq" && (
+                            <p
+                              className={[
+                                "mt-0.5 font-mono text-xs tabular-nums",
+                                gradeResult.isCorrect
+                                  ? "text-emerald-900"
+                                  : "text-amber-900",
+                              ].join(" ")}
+                            >
+                              Similarity: {gradeResult.score.toFixed(2)} (
+                              {Math.round(gradeResult.score * 100)}%) ·
+                              Threshold: {gradeResult.threshold.toFixed(2)} (
+                              {Math.round(gradeResult.threshold * 100)}%)
+                            </p>
+                          )}
                           {!gradeResult.isCorrect && (
                             <p className="mt-1 text-xs text-amber-900">
                               Retry this question now or move on — it will stay

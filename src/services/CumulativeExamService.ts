@@ -6,7 +6,11 @@ import type {
   GradeCumulativeRequest,
   GradeCumulativeResponse,
 } from "@/lib/types";
-import { ExamAttemptModel } from "@/models";
+import {
+  ExamAttemptModel,
+  GradeResultModel,
+  McqQuestionHelper,
+} from "@/models";
 import type { CourseRepository, ExamRepository } from "@/repositories";
 import type { SemanticGrader } from "@/services/ai";
 
@@ -171,17 +175,18 @@ export class CumulativeExamService {
   }
 
   /**
-   * Fetches Chapters 1–5 questions for a course inside `runAsUser(userId, ...)`,
-   * assigns topic sections, filters/orders by `_weightedSlugs` when
-   * `mode === "weighted"` (falling back to all if custom seeds differ), and
-   * returns `CumulativeExamResponse` (or `null` if the course is missing or
-   * does not have a cumulative exam).
+   * Fetches questions for any course with `hasCumulativeExam: true`.
+   * Preserves the exact Chapters 1–5 90-minute blueprint for `"2ga3"`, and for
+   * other courses fetches all chapters (`1..99`), returning all questions in
+   * `"full"` mode or a balanced cross-chapter mix of MCQ and short-answer
+   * questions in `"weighted"` mode.
    */
   public async getCumulativeExam(
     mode: CumulativeExamMode,
     userId: string,
     courseSlug = "2ga3"
   ): Promise<CumulativeExamResponse | null> {
+    const isDefault2ga3 = courseSlug === "2ga3";
     const models = await this._dbManager.runAsUser(userId, async (tx) => {
       const course = await this._courseRepo.findBySlug(courseSlug, tx);
       if (!course || !course.hasCumulativeExam) {
@@ -191,7 +196,7 @@ export class CumulativeExamService {
       return this._examRepo.findQuestionsInChapterRange(
         course.id,
         this._minChapter,
-        this._maxChapter,
+        isDefault2ga3 ? this._maxChapter : 99,
         tx
       );
     });
@@ -201,24 +206,27 @@ export class CumulativeExamService {
     }
 
     const allQuestions: CumulativeExamQuestionItem[] = models.map((model) => {
-      model.topicSection = this.resolveTopicSection(
-        model.originChapterNumber,
-        model.slug
-      );
+      model.topicSection = isDefault2ga3
+        ? this.resolveTopicSection(model.originChapterNumber, model.slug)
+        : model.chapterTitle || `Chapter ${model.originChapterNumber}`;
       return model.toCumulativeExamQuestionDTO();
     });
 
     let selectedQuestions: CumulativeExamQuestionItem[];
 
     if (mode === "weighted") {
-      const bySlug = new Map(allQuestions.map((q) => [q.slug, q]));
-      selectedQuestions = this._weightedSlugs
-        .map((slug) => bySlug.get(slug))
-        .filter((q): q is CumulativeExamQuestionItem => q !== undefined);
+      if (isDefault2ga3) {
+        const bySlug = new Map(allQuestions.map((q) => [q.slug, q]));
+        selectedQuestions = this._weightedSlugs
+          .map((slug) => bySlug.get(slug))
+          .filter((q): q is CumulativeExamQuestionItem => q !== undefined);
 
-      // Fallback if custom seed slugs differ from defaults
-      if (selectedQuestions.length === 0) {
-        selectedQuestions = allQuestions;
+        // Fallback if custom seed slugs differ from defaults
+        if (selectedQuestions.length === 0) {
+          selectedQuestions = allQuestions;
+        }
+      } else {
+        selectedQuestions = this.selectBalancedWeightedQuestions(allQuestions);
       }
     } else {
       selectedQuestions = allQuestions;
@@ -232,11 +240,63 @@ export class CumulativeExamService {
   }
 
   /**
-   * Validates the question is within Chapters `[minChapter, maxChapter]` inside
-   * `runAsUser(userId, ...)`, grades via `grader.gradeExam()` outside any DB
-   * transaction, inserts an `ExamAttemptModel` with `sentinelChapterNumber`
-   * (`0`) inside a second `runAsUser(userId, ...)`, and returns
-   * `GradeCumulativeServiceResult`.
+   * Builds a balanced cross-chapter weighted exam for non-2GA3 courses,
+   * selecting up to 2–3 questions per chapter while mixing MCQ and short-answer
+   * formats and targeting ~12–15 total questions.
+   */
+  private selectBalancedWeightedQuestions(
+    allQuestions: CumulativeExamQuestionItem[]
+  ): CumulativeExamQuestionItem[] {
+    if (allQuestions.length <= 15) {
+      return allQuestions;
+    }
+
+    const byChapter = new Map<number, CumulativeExamQuestionItem[]>();
+    for (const question of allQuestions) {
+      const bucket = byChapter.get(question.originChapterNumber) ?? [];
+      bucket.push(question);
+      byChapter.set(question.originChapterNumber, bucket);
+    }
+
+    const sortedChapters = Array.from(byChapter.keys()).sort((a, b) => a - b);
+    const perChapterLimit =
+      sortedChapters.length <= 5 ? 3 : Math.max(1, Math.min(2, Math.floor(15 / sortedChapters.length)));
+
+    const selected: CumulativeExamQuestionItem[] = [];
+    for (const chapterNum of sortedChapters) {
+      const chapterQuestions = byChapter.get(chapterNum) ?? [];
+      const mcqs = chapterQuestions.filter((q) => q.questionType === "mcq");
+      const shortAnswers = chapterQuestions.filter(
+        (q) => q.questionType !== "mcq"
+      );
+
+      const picks: CumulativeExamQuestionItem[] = [];
+      let mcqIdx = 0;
+      let saIdx = 0;
+      while (
+        picks.length < perChapterLimit &&
+        (mcqIdx < mcqs.length || saIdx < shortAnswers.length)
+      ) {
+        if (mcqIdx < mcqs.length) {
+          picks.push(mcqs[mcqIdx]);
+          mcqIdx += 1;
+        }
+        if (picks.length < perChapterLimit && saIdx < shortAnswers.length) {
+          picks.push(shortAnswers[saIdx]);
+          saIdx += 1;
+        }
+      }
+      selected.push(...picks);
+    }
+
+    return selected;
+  }
+
+  /**
+   * Validates the question exists inside `runAsUser(userId, ...)`, grades
+   * deterministically for MCQs or via `grader.gradeExam()` for short-answer
+   * outside any DB transaction, inserts an `ExamAttemptModel` with
+   * `sentinelChapterNumber` (`0`), and returns `GradeCumulativeServiceResult`.
    */
   public async gradeCumulativeQuestion(
     request: GradeCumulativeRequest,
@@ -254,26 +314,46 @@ export class CumulativeExamService {
       };
     }
 
-    if (
-      question.originChapterNumber < this._minChapter ||
-      question.originChapterNumber > this._maxChapter
-    ) {
+    if (question.originChapterNumber < this._minChapter || question.originChapterNumber > 99) {
       return {
         status: "invalid_question",
-        message: `Question ${questionId} is outside Chapters ${this._minChapter}–${this._maxChapter}.`,
+        message: `Question ${questionId} is outside valid cumulative chapter range.`,
       };
     }
 
-    const gradeResult = await this._grader.gradeExam(
-      userAnswer,
-      question.acceptedEmbedding,
-      question.workedSolutionMarkdown
-    );
+    const isMcq = question.questionType === "mcq";
+    let gradeResult: GradeResultModel;
+    let recordedAnswer: string;
+    let correctOptionIndices: number[] | undefined;
+
+    if (isMcq) {
+      const selectedIndices = request.selectedOptionIndices ?? [];
+      const outcome = question.gradeMcqSelection(selectedIndices);
+      gradeResult = new GradeResultModel(
+        outcome.isCorrect,
+        outcome.score,
+        outcome.threshold,
+        question.workedSolutionMarkdown
+      );
+      recordedAnswer = McqQuestionHelper.formatSelectedAnswerSummary(
+        selectedIndices,
+        question.mcqOptions,
+        userAnswer
+      );
+      correctOptionIndices = [...question.mcqCorrectIndices];
+    } else {
+      gradeResult = await this._grader.gradeExam(
+        userAnswer,
+        question.acceptedEmbedding,
+        question.workedSolutionMarkdown
+      );
+      recordedAnswer = userAnswer;
+    }
 
     const attempt = new ExamAttemptModel({
       examChapterNumber: this._sentinelChapterNumber,
       questionId: question.id,
-      userAnswer,
+      userAnswer: recordedAnswer,
       similarityScore: gradeResult.score,
       isCorrect: gradeResult.isCorrect,
       originChapterNumber: question.originChapterNumber,
@@ -282,9 +362,13 @@ export class CumulativeExamService {
       this._examRepo.insertAttempt(attempt, userId, tx)
     );
 
+    const dto = gradeResult.toCumulativeResponseDTO();
     return {
       status: "ok",
-      data: gradeResult.toCumulativeResponseDTO(),
+      data: {
+        ...dto,
+        ...(correctOptionIndices !== undefined ? { correctOptionIndices } : {}),
+      },
     };
   }
 }

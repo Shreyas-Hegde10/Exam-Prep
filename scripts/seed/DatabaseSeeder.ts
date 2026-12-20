@@ -219,6 +219,10 @@ export class DatabaseSeeder {
                 examplesMarkdown: mc.examplesMarkdown,
                 mediaJson: JSON.stringify(mc.media),
                 prompt: mc.prompt,
+                questionType: mc.questionType,
+                mcqOptionsJson: JSON.stringify(mc.mcqOptions),
+                mcqCorrectIndicesJson: JSON.stringify(mc.mcqCorrectIndices),
+                mcqMultiSelect: mc.mcqMultiSelect,
                 acceptedAnswer: mc.acceptedAnswer,
                 workedSolutionMarkdown: mc.workedSolutionMarkdown,
                 ...(embedding !== null ? { acceptedEmbedding: embedding } : {}),
@@ -259,6 +263,10 @@ export class DatabaseSeeder {
               orderIndex: question.orderIndex,
               promptMarkdown: question.promptMarkdown,
               mediaJson: JSON.stringify(question.media),
+              questionType: question.questionType,
+              mcqOptionsJson: JSON.stringify(question.mcqOptions),
+              mcqCorrectIndicesJson: JSON.stringify(question.mcqCorrectIndices),
+              mcqMultiSelect: question.mcqMultiSelect,
               acceptedAnswer: question.acceptedAnswer,
               workedSolutionMarkdown: question.workedSolutionMarkdown,
               ...(embedding !== null ? { acceptedEmbedding: embedding } : {}),
@@ -320,6 +328,9 @@ export class DatabaseSeeder {
     for (const chapter of chaptersData) {
       for (const concept of chapter.concepts) {
         for (const mc of concept.microconcepts) {
+          if (mc.questionType === "mcq") {
+            continue;
+          }
           jobs.push({
             key: `microconcept:${mc.slug}`,
             label: `microconcept "${mc.slug}"`,
@@ -331,6 +342,9 @@ export class DatabaseSeeder {
 
     for (const exam of examsData) {
       for (const question of exam.questions) {
+        if (question.questionType === "mcq") {
+          continue;
+        }
         jobs.push({
           key: `exam:${question.slug}`,
           label: `exam question "${question.slug}"`,

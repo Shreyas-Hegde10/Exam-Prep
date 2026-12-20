@@ -1,7 +1,11 @@
 import { and, asc, eq, sql } from "drizzle-orm";
 import type { DatabaseManager, DbExecutor } from "@/db/DatabaseManager";
 import { flashcardProgress, microconcepts } from "@/db/schema";
-import { MediaItemModel, MicroconceptModel } from "@/models";
+import {
+  McqQuestionHelper,
+  MediaItemModel,
+  MicroconceptModel,
+} from "@/models";
 
 /**
  * Async PostgreSQL data access repository for `microconcepts` and
@@ -49,6 +53,10 @@ export class MicroconceptRepository {
         examplesMarkdown: microconcepts.examplesMarkdown,
         mediaJson: microconcepts.mediaJson,
         prompt: microconcepts.prompt,
+        questionType: microconcepts.questionType,
+        mcqOptionsJson: microconcepts.mcqOptionsJson,
+        mcqCorrectIndicesJson: microconcepts.mcqCorrectIndicesJson,
+        mcqMultiSelect: microconcepts.mcqMultiSelect,
         acceptedAnswer: microconcepts.acceptedAnswer,
         acceptedEmbedding: microconcepts.acceptedEmbedding,
         workedSolutionMarkdown: microconcepts.workedSolutionMarkdown,
@@ -84,6 +92,12 @@ export class MicroconceptRepository {
       examplesMarkdown: row.examplesMarkdown,
       media: MediaItemModel.parseJsonList(row.mediaJson),
       prompt: row.prompt,
+      questionType: row.questionType,
+      mcqOptions: McqQuestionHelper.parseStringArrayJson(row.mcqOptionsJson),
+      mcqCorrectIndices: McqQuestionHelper.parseNumberArrayJson(
+        row.mcqCorrectIndicesJson
+      ),
+      mcqMultiSelect: row.mcqMultiSelect,
       acceptedAnswer: row.acceptedAnswer,
       acceptedEmbedding: row.acceptedEmbedding ?? null,
       workedSolutionMarkdown: row.workedSolutionMarkdown,
@@ -117,6 +131,10 @@ export class MicroconceptRepository {
         examplesMarkdown: microconcepts.examplesMarkdown,
         mediaJson: microconcepts.mediaJson,
         prompt: microconcepts.prompt,
+        questionType: microconcepts.questionType,
+        mcqOptionsJson: microconcepts.mcqOptionsJson,
+        mcqCorrectIndicesJson: microconcepts.mcqCorrectIndicesJson,
+        mcqMultiSelect: microconcepts.mcqMultiSelect,
         acceptedAnswer: microconcepts.acceptedAnswer,
         acceptedEmbedding: microconcepts.acceptedEmbedding,
         workedSolutionMarkdown: microconcepts.workedSolutionMarkdown,
@@ -150,6 +168,14 @@ export class MicroconceptRepository {
           examplesMarkdown: row.examplesMarkdown,
           media: MediaItemModel.parseJsonList(row.mediaJson),
           prompt: row.prompt,
+          questionType: row.questionType,
+          mcqOptions: McqQuestionHelper.parseStringArrayJson(
+            row.mcqOptionsJson
+          ),
+          mcqCorrectIndices: McqQuestionHelper.parseNumberArrayJson(
+            row.mcqCorrectIndicesJson
+          ),
+          mcqMultiSelect: row.mcqMultiSelect,
           acceptedAnswer: row.acceptedAnswer,
           acceptedEmbedding: row.acceptedEmbedding ?? null,
           workedSolutionMarkdown: row.workedSolutionMarkdown,

@@ -19,3 +19,4 @@ export {
 } from "./CarryoverItemModel";
 export { GradeResultModel } from "./GradeResultModel";
 export { ExamScoreBreakdownModel } from "./ExamScoreBreakdownModel";
+export { McqQuestionHelper, type McqGradeOutcome } from "./McqQuestionHelper";

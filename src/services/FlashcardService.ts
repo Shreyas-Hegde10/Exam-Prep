@@ -5,6 +5,7 @@ import type {
   GradeFlashcardRequest,
   GradeFlashcardResponse,
 } from "@/lib/types";
+import { GradeResultModel, McqQuestionHelper } from "@/models";
 import type {
   ChapterRepository,
   CourseRepository,
@@ -168,11 +169,34 @@ export class FlashcardService {
       return null;
     }
 
-    const gradeResult = await this._grader.gradeFlashcard(
-      request.userAnswer,
-      microconcept.acceptedEmbedding,
-      microconcept.workedSolutionMarkdown
-    );
+    const isMcq = microconcept.questionType === "mcq";
+    let gradeResult: GradeResultModel;
+    let recordedAnswer: string;
+    let correctOptionIndices: number[] | undefined;
+
+    if (isMcq) {
+      const selectedIndices = request.selectedOptionIndices ?? [];
+      const outcome = microconcept.gradeMcqSelection(selectedIndices);
+      gradeResult = new GradeResultModel(
+        outcome.isCorrect,
+        outcome.score,
+        outcome.threshold,
+        microconcept.workedSolutionMarkdown
+      );
+      recordedAnswer = McqQuestionHelper.formatSelectedAnswerSummary(
+        selectedIndices,
+        microconcept.mcqOptions,
+        request.userAnswer
+      );
+      correctOptionIndices = [...microconcept.mcqCorrectIndices];
+    } else {
+      gradeResult = await this._grader.gradeFlashcard(
+        request.userAnswer,
+        microconcept.acceptedEmbedding,
+        microconcept.workedSolutionMarkdown
+      );
+      recordedAnswer = request.userAnswer;
+    }
 
     const allMastered = await this._dbManager.runAsUser(userId, async (tx) => {
       const current =
@@ -180,7 +204,7 @@ export class FlashcardService {
         microconcept;
 
       current.recordAttempt(
-        request.userAnswer,
+        recordedAnswer,
         gradeResult.score,
         gradeResult.isCorrect
       );
@@ -210,6 +234,7 @@ export class FlashcardService {
       workedSolutionMarkdown: gradeResult.workedSolutionMarkdown,
       status: microconcept.status,
       allMastered,
+      ...(correctOptionIndices !== undefined ? { correctOptionIndices } : {}),
     };
   }
 }

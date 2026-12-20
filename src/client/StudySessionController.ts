@@ -29,6 +29,7 @@ export class StudySessionController {
   private _currentIndex: number;
   private _step: StudyViewStep;
   private _answerText: string;
+  private _selectedOptionIndices: number[];
   private _gradeResult: GradeFlashcardResponse | null;
 
   /**
@@ -41,6 +42,7 @@ export class StudySessionController {
     this._currentIndex = 0;
     this._step = "study";
     this._answerText = "";
+    this._selectedOptionIndices = [];
     this._gradeResult = null;
   }
 
@@ -90,6 +92,14 @@ export class StudySessionController {
 
   public set answerText(value: string) {
     this._answerText = value;
+  }
+
+  public get selectedOptionIndices(): number[] {
+    return this._selectedOptionIndices;
+  }
+
+  public set selectedOptionIndices(value: number[]) {
+    this._selectedOptionIndices = [...value];
   }
 
   public get gradeResult(): GradeFlashcardResponse | null {
@@ -174,6 +184,7 @@ export class StudySessionController {
     this._currentIndex = 0;
     this._step = "study";
     this._answerText = "";
+    this._selectedOptionIndices = [];
     this._gradeResult = null;
     return false;
   }
@@ -189,6 +200,7 @@ export class StudySessionController {
     next._currentIndex = this._currentIndex;
     next._step = this._step;
     next._answerText = this._answerText;
+    next._selectedOptionIndices = [...this._selectedOptionIndices];
     next._gradeResult = this._gradeResult;
     return next;
   }
@@ -197,6 +209,7 @@ export class StudySessionController {
     const card = this.getCurrentCard();
     this._step = this._mode === "remediation" ? "recall" : "study";
     this._gradeResult = null;
+    this._selectedOptionIndices = [];
 
     if (!card || card.status === "unseen") {
       this._answerText = "";

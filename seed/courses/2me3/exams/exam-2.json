@@ -1,0 +1,101 @@
+{
+  "chapterNumber": 2,
+  "questions": [
+    {
+      "slug": "2me3-ch2-q1-access-modifiers-and-final",
+      "orderIndex": 1,
+      "promptMarkdown": "**Access Modifiers, `static`, and `final` (Multi-Select MCQ)**\n\nSelect **ALL** statements that are **TRUE** in Java:",
+      "media": [],
+      "questionType": "mcq",
+      "mcqOptions": [
+        "A `final` method cannot be overridden in a subclass, but it can be overloaded with a different parameter list.",
+        "A `static` method can directly read non-static instance fields using `this`.",
+        "A `protected` field is visible to classes in the same package and to subclasses in other packages.",
+        "A `final` class such as `String` or `Math` cannot be extended using `extends`.",
+        "A package-private field (no access modifier) is visible to subclasses located in a different package."
+      ],
+      "mcqCorrectIndices": [
+        0,
+        2,
+        3
+      ],
+      "mcqMultiSelect": true,
+      "acceptedAnswer": "A final method cannot be overridden in a subclass, but it can be overloaded with a different parameter list. A protected field is visible to classes in the same package and to subclasses in other packages. A final class such as String or Math cannot be extended using extends.",
+      "workedSolutionMarkdown": "### Option-by-Option Breakdown\n\n- **Correct (0):** `final` forbids overriding, not overloading.\n- **Incorrect (1):** `static` methods have **no implicit `this`** reference and cannot directly access non-static instance fields.\n- **Correct (2):** `protected` allows same-class, same-package, and cross-package subclass access.\n- **Correct (3):** `final` classes cannot be subclassed (`String`, `Integer`, `Math`, `Enum`).\n- **Incorrect (4):** Package-private members are visible **only** within the same package."
+    },
+    {
+      "slug": "2me3-ch2-q2-static-vs-runtime-dispatch",
+      "orderIndex": 2,
+      "promptMarkdown": "**Compile-Time Overloading vs. Runtime Overriding (MCQ)**\n\n*(Modeled on COMPSCI 2ME3 Midterm Review Slides 38–40)*\n\n```java\nclass Pet {}\nclass Dog extends Pet {}\n\nclass Owner {\n    void care(Pet p) { System.out.println(\"Owner: care for a pet\"); }\n    void care(Dog d) { System.out.println(\"Owner: care for a dog\"); }\n}\n\nclass SuperOwner extends Owner {\n    @Override void care(Pet p) { System.out.println(\"SuperOwner: pamper a pet\"); }\n    @Override void care(Dog d) { System.out.println(\"SuperOwner: pamper a dog\"); }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Owner o = new SuperOwner();\n        Pet p = new Dog();\n        o.care(p);\n        o.care((Dog) p);\n    }\n}\n```\n\nWhat is the exact output of `Main.main`?",
+      "media": [],
+      "questionType": "mcq",
+      "mcqOptions": [
+        "`SuperOwner: pamper a dog` then `SuperOwner: pamper a dog`",
+        "`SuperOwner: pamper a pet` then `SuperOwner: pamper a dog`",
+        "`Owner: care for a pet` then `Owner: care for a dog`",
+        "`Owner: care for a pet` then `SuperOwner: pamper a dog`"
+      ],
+      "mcqCorrectIndices": [
+        1
+      ],
+      "mcqMultiSelect": false,
+      "acceptedAnswer": "SuperOwner: pamper a pet then SuperOwner: pamper a dog",
+      "workedSolutionMarkdown": "### Two-Stage Resolution Trace\n\n1. **First call `o.care(p)`:**\n   - **Compile time (overload selection):** `p` has static type `Pet` → selects signature **`care(Pet)`**.\n   - **Runtime (dynamic dispatch):** `o` has runtime type `SuperOwner` → calls `SuperOwner.care(Pet)`.\n   - Prints: **`SuperOwner: pamper a pet`**.\n2. **Second call `o.care((Dog) p)`:**\n   - **Compile time (overload selection):** `(Dog) p` has static type `Dog` → selects signature **`care(Dog)`**.\n   - **Runtime (dynamic dispatch):** `o` has runtime type `SuperOwner` → calls `SuperOwner.care(Dog)`.\n   - Prints: **`SuperOwner: pamper a dog`**."
+    },
+    {
+      "slug": "2me3-ch2-q3-multiple-inheritance-diamond",
+      "orderIndex": 3,
+      "promptMarkdown": "**Interfaces & the Diamond Problem (MCQ)**\n\nConsider the following Java code:\n\n```java\ninterface Flyable {\n    default String move() { return \"fly\"; }\n}\ninterface Swimmable {\n    default String move() { return \"swim\"; }\n}\nclass Duck implements Flyable, Swimmable {\n    @Override\n    public String move() {\n        return Swimmable.super.move() + \" and \" + Flyable.super.move();\n    }\n}\n```\n\nWhich statement is **TRUE**?",
+      "media": [],
+      "questionType": "mcq",
+      "mcqOptions": [
+        "It fails to compile because Java does not allow a class to implement two interfaces with the same method name.",
+        "It fails to compile because `Swimmable.super.move()` is illegal syntax in Java.",
+        "It compiles and `new Duck().move()` returns `\"swim and fly\"`.",
+        "It compiles, but `Duck` can only implement one of `Flyable` or `Swimmable` if both provide `default` bodies."
+      ],
+      "mcqCorrectIndices": [
+        2
+      ],
+      "mcqMultiSelect": false,
+      "acceptedAnswer": "It compiles and new Duck().move() returns \"swim and fly\".",
+      "workedSolutionMarkdown": "### Explanation\n\n- Because `Flyable` and `Swimmable` both define `default String move()`, `Duck` **must** explicitly override `move()` to resolve the diamond conflict.\n- Inside that override, `InterfaceName.super.method()` is the standard Java 8+ syntax to delegate to a specific superinterface's `default` implementation.\n- Thus `new Duck().move()` compiles cleanly and returns **`\"swim and fly\"`**."
+    },
+    {
+      "slug": "2me3-ch2-q4-constructor-chaining-trace",
+      "orderIndex": 4,
+      "promptMarkdown": "**Constructor Chaining & `super(...)` / `this(...)` (Short Answer)**\n\nConsider the classes below:\n\n```java\nclass Room {\n    protected int chairs;\n    protected double area;\n    public Room(int chairs, double area) {\n        this.chairs = chairs;\n        this.area = area;\n        System.out.println(\"Room(\" + chairs + \", \" + area + \")\");\n    }\n}\n\nclass LabRoom extends Room {\n    private int computers;\n    public LabRoom(int computers) {\n        this(computers, 40.0, computers);\n        System.out.println(\"LabRoom(1-arg)\");\n    }\n    public LabRoom(int chairs, double area, int computers) {\n        super(chairs, area);\n        this.computers = computers;\n        System.out.println(\"LabRoom(3-arg)\");\n    }\n}\n```\n\n- **(a)** Write the exact console output produced by `new LabRoom(20);`.\n- **(b)** Why would removing `super(chairs, area);` from the 3-arg constructor cause a **compile error**, and why can you NOT put both `this(...)` and `super(...)` inside the same constructor?",
+      "media": [],
+      "questionType": "short_answer",
+      "mcqOptions": [],
+      "mcqCorrectIndices": [],
+      "mcqMultiSelect": false,
+      "acceptedAnswer": "Console output in order: Room(20, 40.0), then LabRoom(3-arg), then LabRoom(1-arg). Removing super(chairs, area) causes a compile error because the compiler implicitly inserts super() as the first line, and Room does not have a no-argument constructor since it defines a 2-arg constructor. You cannot put both this(...) and super(...) in the same constructor because Java requires whichever one is used to be the very first statement.",
+      "workedSolutionMarkdown": "### Step-by-Step Solution\n\n1. **Part (a) — Execution Trace of `new LabRoom(20)`:**\n   - `LabRoom(20)` immediately calls `this(20, 40.0, 20)` before its own `println`.\n   - `LabRoom(20, 40.0, 20)` immediately calls `super(20, 40.0)` before its own `println`.\n   - `Room(20, 40.0)` prints: **`Room(20, 40.0)`**.\n   - Control returns to 3-arg `LabRoom`, prints: **`LabRoom(3-arg)`**.\n   - Control returns to 1-arg `LabRoom`, prints: **`LabRoom(1-arg)`**.\n2. **Part (b) — Compiler Rules:**\n   - Since `Room` defines a parameterized constructor, Java does **not** supply a default no-arg `Room()`. Omitting `super(chairs, area);` causes Java to insert `super();`, which fails to compile.\n   - Both `this(...)` and `super(...)` must be the **very first statement** of a constructor body, so a single constructor cannot contain both."
+    },
+    {
+      "slug": "2me3-ch2-q5-abstract-class-vs-interface-design",
+      "orderIndex": 5,
+      "promptMarkdown": "**Design: `abstract class` vs. `interface` & Four OOP Pillars (Short Answer)**\n\n*(Modeled on Week 3-3 Slide 30 & Week 4-1 Slide 10)*\n\nYou are modeling a banking system with `BankAccount`, `CheckingAccount`, `SavingAccount`, and a `Payable` / `Transaction` capability.\n\n- **(a)** Decide whether `BankAccount` and `Transaction` should each be an **`abstract class`** or an **`interface`**, and justify each choice using at least two concrete Java language differences (state, constructors, multiple inheritance, default/abstract methods).\n- **(b)** Write a minimal Java skeleton showing `BankAccount`, `CheckingAccount`, and `Transaction`, and label where **encapsulation**, **inheritance**, **abstraction**, and **polymorphism** appear.",
+      "media": [],
+      "questionType": "short_answer",
+      "mcqOptions": [],
+      "mcqCorrectIndices": [],
+      "mcqMultiSelect": false,
+      "acceptedAnswer": "BankAccount should be an abstract class because accounts share mutable instance state (like balance), a constructor to initialize balance, and concrete shared methods (like deposit) alongside abstract methods (like withdraw or applyInterest), while preventing direct instantiation. Transaction should be an interface because it represents a behavioral contract (execute) with no instance state, allowing unrelated classes to implement it alongside other interfaces. In the skeleton, private double balance shows encapsulation, CheckingAccount extends BankAccount shows inheritance, abstract class BankAccount and interface Transaction show abstraction, and BankAccount acc = new CheckingAccount(100); acc.withdraw(20); shows polymorphism.",
+      "workedSolutionMarkdown": "### Step-by-Step Solution\n\n1. **Part (a) — Choices & Justification:**\n   - **`BankAccount` → `abstract class`:** Needs shared mutable instance state (`protected double balance`), a constructor (`BankAccount(double initial)`), and concrete methods (`deposit`), while forcing subclasses to implement specific rules (`abstract boolean withdraw(double amt)`).\n   - **`Transaction` → `interface`:** Defines a pure behavioral contract (`void execute()`) with no per-instance state, so any class (even one already extending another superclass) can implement multiple interfaces.\n\n2. **Part (b) — Minimal Java Skeleton:**\n\n```java\ninterface Transaction {                                   // Abstraction (contract)\n    void execute();\n}\n\nabstract class BankAccount implements Transaction {       // Abstraction + Inheritance\n    private double balance;                               // Encapsulation\n    public BankAccount(double balance) { this.balance = balance; }\n    public double getBalance() { return balance; }\n    protected void adjustBalance(double delta) { balance += delta; }\n    public abstract boolean withdraw(double amount);\n}\n\nclass CheckingAccount extends BankAccount {               // Inheritance\n    public CheckingAccount(double balance) { super(balance); }\n    @Override public boolean withdraw(double amount) {\n        if (amount > getBalance()) return false;\n        adjustBalance(-amount);\n        return true;\n    }\n    @Override public void execute() { withdraw(10.0); }\n}\n\n// Polymorphism:\nBankAccount acc = new CheckingAccount(100.0);\nacc.withdraw(25.0);\n```"
+    },
+    {
+      "slug": "2me3-ch2-q6-safe-downcasting-and-object-contract",
+      "orderIndex": 6,
+      "promptMarkdown": "**`Object` Methods & Safe Downcasting (Short Answer)**\n\nWrite a small Java class `Student` with private fields `int id` and `String name` that properly overrides `equals(Object)`, `hashCode()`, and `toString()`. Then explain:\n- **(a)** Why you must check `instanceof` before casting `o` to `Student` inside `equals(Object)`.\n- **(b)** Why overriding `equals` requires overriding `hashCode` as well.",
+      "media": [],
+      "questionType": "short_answer",
+      "mcqOptions": [],
+      "mcqCorrectIndices": [],
+      "mcqMultiSelect": false,
+      "acceptedAnswer": "Student overrides equals using this == o, instanceof Student check, and comparing id and name; overrides hashCode using Objects.hash(id, name); and overrides toString to return a readable string with id and name. Checking instanceof prevents ClassCastException (and handles null cleanly, since null instanceof Student is false) before downcasting o to Student. Overriding hashCode is required to preserve the Java contract that equal objects must produce the same hashCode; otherwise HashSet and HashMap will fail to locate equal Student objects in the same bucket.",
+      "workedSolutionMarkdown": "### Step-by-Step Solution\n\n```java\nimport java.util.Objects;\n\npublic class Student {\n    private final int id;\n    private final String name;\n\n    public Student(int id, String name) {\n        this.id = id;\n        this.name = name;\n    }\n\n    @Override\n    public boolean equals(Object o) {\n        if (this == o) return true;\n        if (!(o instanceof Student other)) return false;\n        return this.id == other.id && Objects.equals(this.name, other.name);\n    }\n\n    @Override\n    public int hashCode() {\n        return Objects.hash(id, name);\n    }\n\n    @Override\n    public String toString() {\n        return \"Student{id=\" + id + \", name='\" + name + \"'}\";\n    }\n}\n```\n\n- **(a) Why `instanceof`:** `equals` accepts any `Object` (including `null` or unrelated types). `o instanceof Student` safely returns `false` for `null` and non-`Student` objects, preventing a runtime **`ClassCastException`** when downcasting.\n- **(b) Why `hashCode`:** Java's `Object` contract states that if `a.equals(b)` is `true`, then `a.hashCode() == b.hashCode()` **must** be `true`. Without matching `hashCode()`, hash-based collections (`HashMap`, `HashSet`) look in the wrong bucket and fail to treat equal `Student` objects as duplicates/keys."
+    }
+  ]
+}

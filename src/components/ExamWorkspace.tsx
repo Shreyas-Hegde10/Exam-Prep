@@ -13,6 +13,7 @@ import {
   Unlock,
   XCircle,
 } from "lucide-react";
+import { McqOptionList } from "@/components/McqOptionList";
 import { RichContent } from "@/components/RichContent";
 import {
   GradingErrorBanner,
@@ -73,6 +74,7 @@ export default function ExamWorkspace({
     carryoverCount,
     currentIndex,
     answerText,
+    selectedOptionIndices,
     gradeResult,
     summary,
   } = session;
@@ -187,16 +189,32 @@ export default function ExamWorkspace({
       return;
     }
 
+    const isMcq = currentQuestion.questionType === "mcq";
+    if (isMcq && selectedOptionIndices.length === 0) {
+      setGradingError("Please select at least one option before submitting.");
+      return;
+    }
+
     setIsSubmitting(true);
     setGradingError(null);
 
     try {
-      const result = await apiClient.gradeExamQuestion({
-        courseSlug,
-        examChapterNumber: chapterNumber,
-        questionId: currentQuestion.id,
-        userAnswer: answerText,
-      });
+      const result = await apiClient.gradeExamQuestion(
+        isMcq
+          ? {
+              courseSlug,
+              examChapterNumber: chapterNumber,
+              questionId: currentQuestion.id,
+              userAnswer: "",
+              selectedOptionIndices,
+            }
+          : {
+              courseSlug,
+              examChapterNumber: chapterNumber,
+              questionId: currentQuestion.id,
+              userAnswer: answerText,
+            }
+      );
       setSession((prev) => {
         const next = prev.clone();
         next.gradeResult = result;
@@ -209,13 +227,17 @@ export default function ExamWorkspace({
       }
       setGradingError(
         err instanceof Error
-          ? `${err.message}. Your typed answer has been preserved.`
-          : "Network error while grading. Your typed answer has been preserved."
+          ? isMcq
+            ? `${err.message}. Your selection has been preserved.`
+            : `${err.message}. Your typed answer has been preserved.`
+          : isMcq
+            ? "Network error while grading. Your selection has been preserved."
+            : "Network error while grading. Your typed answer has been preserved."
       );
     } finally {
       setIsSubmitting(false);
     }
-  }, [answerText, chapterNumber, courseSlug, currentQuestion, isSubmitting]);
+  }, [answerText, chapterNumber, courseSlug, currentQuestion, isSubmitting, selectedOptionIndices]);
 
   const handleCompleteExam = useCallback(async () => {
     if (chapterNumber === null || isCompleting) {
@@ -515,35 +537,58 @@ export default function ExamWorkspace({
                 />
               </div>
 
-              <div>
-                <label
-                  htmlFor="exam-answer"
-                  className="block text-sm font-medium text-slate-800"
-                >
-                  Your Answer
-                </label>
-                <textarea
-                  id="exam-answer"
-                  rows={6}
-                  value={answerText}
-                  onChange={(event) => {
-                    const value = event.target.value;
-                    setSession((prev) => {
-                      const next = prev.clone();
-                      next.answerText = value;
-                      return next;
-                    });
-                  }}
-                  readOnly={gradeResult !== null}
-                  placeholder="Write your complete technical response..."
-                  className={[
-                    "mt-2 w-full rounded-lg border px-3.5 py-2.5 text-sm leading-relaxed text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-slate-900",
-                    gradeResult !== null
-                      ? "border-slate-200 bg-slate-50 text-slate-700"
-                      : "border-slate-300 bg-white",
-                  ].join(" ")}
-                />
-              </div>
+              {currentQuestion.questionType === "mcq" ? (
+                <div>
+                  <p className="mb-2 block text-sm font-medium text-slate-800">
+                    Your Answer
+                  </p>
+                  <McqOptionList
+                    options={currentQuestion.mcqOptions}
+                    multiSelect={currentQuestion.mcqMultiSelect}
+                    selectedIndices={selectedOptionIndices}
+                    onChange={(nextIndices) => {
+                      setGradingError(null);
+                      setSession((prev) => {
+                        const next = prev.clone();
+                        next.selectedOptionIndices = nextIndices;
+                        return next;
+                      });
+                    }}
+                    disabled={isSubmitting || gradeResult !== null}
+                    correctIndices={gradeResult?.correctOptionIndices}
+                  />
+                </div>
+              ) : (
+                <div>
+                  <label
+                    htmlFor="exam-answer"
+                    className="block text-sm font-medium text-slate-800"
+                  >
+                    Your Answer
+                  </label>
+                  <textarea
+                    id="exam-answer"
+                    rows={6}
+                    value={answerText}
+                    onChange={(event) => {
+                      const value = event.target.value;
+                      setSession((prev) => {
+                        const next = prev.clone();
+                        next.answerText = value;
+                        return next;
+                      });
+                    }}
+                    readOnly={gradeResult !== null}
+                    placeholder="Write your complete technical response..."
+                    className={[
+                      "mt-2 w-full rounded-lg border px-3.5 py-2.5 text-sm leading-relaxed text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-slate-900",
+                      gradeResult !== null
+                        ? "border-slate-200 bg-slate-50 text-slate-700"
+                        : "border-slate-300 bg-white",
+                    ].join(" ")}
+                  />
+                </div>
+              )}
 
               {gradingError && (
                 <GradingErrorBanner
@@ -635,21 +680,29 @@ export default function ExamWorkspace({
                               : "text-amber-950",
                           ].join(" ")}
                         >
-                          {gradeResult.isCorrect ? "Correct" : "Incorrect"}
+                          {currentQuestion.questionType === "mcq"
+                            ? gradeResult.isCorrect
+                              ? "Correct — Multiple Choice"
+                              : "Incorrect — Multiple Choice"
+                            : gradeResult.isCorrect
+                              ? "Correct"
+                              : "Incorrect"}
                         </p>
-                        <p
-                          className={[
-                            "mt-0.5 font-mono text-xs tabular-nums",
-                            gradeResult.isCorrect
-                              ? "text-emerald-900"
-                              : "text-amber-900",
-                          ].join(" ")}
-                        >
-                          Similarity: {gradeResult.score.toFixed(2)} (
-                          {Math.round(gradeResult.score * 100)}%) · Threshold:{" "}
-                          {gradeResult.threshold.toFixed(2)} (
-                          {Math.round(gradeResult.threshold * 100)}%)
-                        </p>
+                        {currentQuestion.questionType !== "mcq" && (
+                          <p
+                            className={[
+                              "mt-0.5 font-mono text-xs tabular-nums",
+                              gradeResult.isCorrect
+                                ? "text-emerald-900"
+                                : "text-amber-900",
+                            ].join(" ")}
+                          >
+                            Similarity: {gradeResult.score.toFixed(2)} (
+                            {Math.round(gradeResult.score * 100)}%) · Threshold:{" "}
+                            {gradeResult.threshold.toFixed(2)} (
+                            {Math.round(gradeResult.threshold * 100)}%)
+                          </p>
+                        )}
                         {gradeResult.retiredFromCarryover && (
                           <p className="mt-1 text-xs text-emerald-900">
                             Retired from carry-over queue — will not reappear in

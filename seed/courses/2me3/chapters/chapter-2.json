@@ -1,0 +1,274 @@
+{
+  "chapterNumber": 2,
+  "title": "Object-Oriented Programming in Java",
+  "concepts": [
+    {
+      "slug": "2me3-ch2-java-classes-encapsulation",
+      "title": "Java Classes, Constructors, Modifiers & Encapsulation",
+      "slideRange": "Week 3-1, 3-3",
+      "microconcepts": [
+        {
+          "slug": "2me3-ch2-classes-and-instances",
+          "title": "Classes, Instances & the Implicit this Reference",
+          "explanationMarkdown": "In Java, a **class** is a blueprint that bundles **attributes (fields)** representing state and **methods** representing behavior. An **object (instance)** is a concrete realization of that blueprint allocated on the heap via `new`.\n\n```java\npublic class Employee {\n    // Instance fields (each object gets its own copy)\n    private int id;\n    private String name;\n    private double salary;\n\n    // Constructor\n    public Employee(int id, String name, double salary) {\n        this.id = id;         // 'this' disambiguates field from parameter\n        this.name = name;\n        this.salary = salary;\n    }\n\n    // Non-static instance method (has implicit first parameter 'Employee this')\n    public void setSalary(double salary) {\n        this.salary = salary;\n    }\n}\n```\n\n**Key Mechanics:**\n- **Instantiation:** `Employee joe = new Employee(123, \"Joe\", 22000.0);` invokes the constructor and stores a reference to the new object in `joe`.\n- **Multiple independent instances:** `franklin` and `harriet` created from `class Turtle` each hold their own separate `name`, `color`, and `length` fields.\n- **Implicit `this` parameter:** Every non-static method implicitly receives `this` referencing the calling object, so `obj.setSalary(20000)` behaves conceptually like `setSalary(obj, 20000)`.\n- **Primitives vs. objects:** Aside from Java's 8 primitive types (`byte`, `short`, `int`, `long`, `float`, `double`, `char`, `boolean`), everything in Java is an object—and primitives can be boxed into wrapper classes (`Integer`, `Double`, etc.).",
+          "examplesMarkdown": "**Using a built-in class (`StringBuilder`) vs. a user-defined class (`Employee`):**\n\n```java\nStringBuilder sb1 = new StringBuilder();       // empty buffer\nStringBuilder sb2 = new StringBuilder(\"dog\");  // initialized with \"dog\"\nsb1.append(\"abc\");\nsb2.setCharAt(2, 't');                         // sb2 is now \"dot\"\n\nEmployee joe = new Employee(123, \"Joe\", 22000.0);\nEmployee kat = new Employee(212, \"Kat\", 12000.0);\njoe.setSalary(25000.0);  // updates ONLY joe's salary, not kat's\n```",
+          "media": [
+            {
+              "src": "/media/2me3/ch2/w03-slide-09-class-to-instance.png",
+              "alt": "Diagram showing a Turtle class blueprint instantiated into multiple objects franklin and harriet",
+              "caption": "Week 3-1 Slide 9: One class blueprint can produce multiple independent object instances"
+            }
+          ],
+          "prompt": "**Classes, Instances & `this` (Short Answer)**\n\nExplain the difference between a **class** and an **instance** in Java, and explain what the `this` keyword refers to inside a non-static method or constructor. Give a brief Java snippet showing why `this` is necessary in a setter or constructor parameter assignment.",
+          "questionType": "short_answer",
+          "mcqOptions": [],
+          "mcqCorrectIndices": [],
+          "mcqMultiSelect": false,
+          "acceptedAnswer": "A class is a blueprint defining attributes (fields) and methods (behaviors), whereas an instance is a specific object created from that class using new, with its own copy of non-static fields. Inside a non-static method or constructor, this is an implicit reference to the current calling/being-constructed object. It is needed to disambiguate instance fields from parameters of the same name, e.g., public void setSalary(double salary) { this.salary = salary; }.",
+          "workedSolutionMarkdown": "### Model Answer\n\n- **Class vs. Instance:** A **class** defines the structure (fields and methods) once, while an **instance** is a concrete object allocated in memory via `new ClassName(...)`. Multiple instances (e.g., `franklin` and `harriet` of `Turtle`) share the same methods but maintain separate copies of their non-static instance fields.\n- **The `this` reference:** Inside every non-static method and constructor, `this` is an implicit reference to the current object on which the method was invoked (or the object currently being constructed).\n- **Why it is needed (parameter shadowing):**\n\n```java\npublic class Employee {\n    private double salary;\n\n    public void setSalary(double salary) {\n        this.salary = salary; // left: instance field; right: parameter\n    }\n}\n```\n\nWithout `this.`, `salary = salary;` would simply assign the parameter back to itself and leave the object's field unchanged."
+        },
+        {
+          "slug": "2me3-ch2-constructors-and-chaining",
+          "title": "Constructors, Overloading & Chaining (this(...) / super(...))",
+          "explanationMarkdown": "A **constructor** is a special block with the exact same name as its class and **no return type** (not even `void`). It runs automatically whenever `new` allocates an object.\n\n**Compiler Rules for Constructors:**\n1. **Default no-arg constructor:** If you define **no constructors at all**, Java synthesizes a default no-argument constructor.\n2. **Disappearing default:** The moment you define **any** constructor (e.g., `Employee(int id)`), Java **stops** providing the default no-arg constructor. You must write `public Employee() {}` explicitly if you still need it.\n3. **Constructor chaining:**\n   - `this(...)` delegates to another **overloaded constructor in the same class**.\n   - `super(...)` invokes a **constructor in the immediate superclass**.\n   - Either call **must be the very first statement** in the constructor body, so a single constructor cannot call both `this(...)` and `super(...)` directly.\n   - If you write neither, Java implicitly inserts `super();` as the first line.\n\n```java\npublic class Employee {\n    private int id;\n    private String name;\n    private double salary;\n\n    public Employee() {\n        this(0, \"Unknown\", 0.0); // chains to 3-arg constructor\n    }\n\n    public Employee(int id, String name) {\n        this(id, name, 50000.0); // chains to 3-arg constructor\n    }\n\n    public Employee(int id, String name, double salary) {\n        super();                 // implicit call to Object()\n        this.id = id;\n        this.name = name;\n        this.salary = salary;\n    }\n}\n```",
+          "examplesMarkdown": "**Subclass chaining with `super(...)` (Week 3-3 style):**\n\n```java\npublic class Room {\n    private int chairs;\n    private double area;\n\n    public Room(int chairs, double area) {\n        this.chairs = chairs;\n        this.area = area;\n    }\n}\n\npublic class LabRoom extends Room {\n    private int computers;\n\n    public LabRoom(int chairs, double area, int computers) {\n        super(chairs, area); // MUST be the first statement!\n        this.computers = computers;\n    }\n}\n```\nBecause `Room` has no 0-arg constructor, omitting `super(chairs, area);` causes a **compile error** (Java tries to insert `super();`, which does not exist).",
+          "media": [],
+          "prompt": "Consider the following classes:\n\n```java\nclass Room {\n    int chairs;\n    Room(int chairs) { this.chairs = chairs; }\n}\n\nclass LabRoom extends Room {\n    int computers;\n    LabRoom(int computers) {\n        this.computers = computers;\n    }\n}\n```\n\nWhat happens when you try to compile this code?",
+          "questionType": "mcq",
+          "mcqOptions": [
+            "It compiles cleanly and initializes `chairs` to 0 automatically.",
+            "It fails to compile because `LabRoom`'s constructor implicitly calls `super()`, and `Room` has no no-argument constructor.",
+            "It compiles cleanly, but throws a `NullPointerException` when `new LabRoom(10)` runs.",
+            "It fails to compile because `LabRoom` cannot declare its own fields when extending `Room`."
+          ],
+          "mcqCorrectIndices": [
+            1
+          ],
+          "mcqMultiSelect": false,
+          "acceptedAnswer": "It fails to compile because LabRoom's constructor implicitly calls super(), and Room has no no-argument constructor.",
+          "workedSolutionMarkdown": "### Explanation\n\n- Because `Room` explicitly defines `Room(int chairs)`, Java **does not** generate a default no-argument constructor `Room()`.\n- Because `LabRoom(int computers)` does not start with an explicit `this(...)` or `super(...)` call, the compiler inserts `super();` as its first statement.\n- Since `Room()` does not exist, compilation **fails**.\n- **Fix:** Either call `super(defaultChairs);` as the first line of `LabRoom(int computers)` or explicitly add a no-arg `Room()` constructor."
+        },
+        {
+          "slug": "2me3-ch2-access-modifiers-encapsulation",
+          "title": "Access Modifiers, Encapsulation & Getters/Setters",
+          "explanationMarkdown": "**Encapsulation** bundles data (fields) and behavior (methods) inside a class while restricting direct external access to internal state so you can enforce invariants and change internal representation without breaking callers.\n\n**Java's Four Access Levels (Week 3-3 Slide 8):**\n\n| Modifier | Same Class | Same Package | Subclass (diff. pkg) | World (other pkg) |\n| :--- | :---: | :---: | :---: | :---: |\n| `public` | Y | Y | Y | Y |\n| `protected` | Y | Y | Y | N |\n| *(no modifier / package-private)* | Y | Y | N | N |\n| `private` | Y | N | N | N |\n\n**Getters/Setters vs. Accessors/Mutators:**\n- **Accessor:** Any method that reads/computes information without altering object state (getters are a special case of accessors, e.g., `getTotalPay()` returning `salary + bonus`).\n- **Mutator:** Any method that alters object state (setters are a special case of mutators, e.g., `raiseSalary(double rate)`).\n\n```java\npublic class Account {\n    private double balance; // hidden internal state\n\n    public double getBalance() { return balance; }          // getter / accessor\n\n    public void setBalance(double balance) {                // setter / mutator\n        if (balance < 0) throw new IllegalArgumentException(\"Negative balance\");\n        this.balance = balance;\n    }\n}\n```",
+          "examplesMarkdown": "**Package-private vs. `protected` trap:**\nSuppose `class Animal` is in package `bio` and `class Dog extends Animal` is in package `pets`.\n- Inside `Dog`, a `protected String species` field in `Animal` **is accessible**.\n- Inside `Dog`, a package-private `int id` field (no modifier) in `Animal` is **NOT accessible** because `Dog` is in a different package.\n- A `private` field is accessible **only** inside the defining class itself—not even inside subclasses in the same package.",
+          "media": [],
+          "prompt": "Select **ALL** statements about Java access modifiers and encapsulation that are **TRUE**:",
+          "questionType": "mcq",
+          "mcqOptions": [
+            "A `protected` member is accessible inside the same package AND inside subclasses in other packages.",
+            "A member with no access modifier (package-private) is accessible inside a subclass located in a different package.",
+            "A `private` field is accessible inside subclasses of the defining class as long as they are in the same package.",
+            "All getters are accessors, and all setters are mutators, though accessors and mutators are broader concepts.",
+            "Hiding fields as `private` and exposing validated public methods allows internal representation changes without breaking external callers."
+          ],
+          "mcqCorrectIndices": [
+            0,
+            3,
+            4
+          ],
+          "mcqMultiSelect": true,
+          "acceptedAnswer": "A protected member is accessible inside the same package AND inside subclasses in other packages. All getters are accessors, and all setters are mutators, though accessors and mutators are broader concepts. Hiding fields as private and exposing validated public methods allows internal representation changes without breaking external callers.",
+          "workedSolutionMarkdown": "### Option-by-Option Breakdown\n\n- **Correct (0):** `protected` grants access to the same class, same package, **and** subclasses in different packages.\n- **Incorrect (1):** Package-private (no modifier) is visible **only** within the same package—never to subclasses in another package.\n- **Incorrect (2):** `private` members are visible **only** inside the defining class itself, never in subclasses even in the same package.\n- **Correct (3):** From Week 3-1 Slide 31, getters are a type of accessor (read-only) and setters are a type of mutator (state-changing), while methods like `getTotalPay()` and `raiseSalary()` are more general accessors/mutators.\n- **Correct (4):** This is the core maintainability benefit of encapsulation."
+        },
+        {
+          "slug": "2me3-ch2-static-and-final-keywords",
+          "title": "The static and final Keywords in Java",
+          "explanationMarkdown": "`static` controls **ownership** (class vs. instance), while `final` controls **changeability/extensibility**.\n\n### `static` (Belongs to the Class)\n- **`static` field:** Exactly one copy exists per class, shared across all instances (e.g., `employeeCount`). Access via `ClassName.fieldName`.\n- **`static` method:** Invoked on the class (`Employee.displayAll()`). It has **no implicit `this` parameter**, so it **cannot** directly access non-static instance fields or methods.\n- **`static final` constant:** Class-wide immutable constant (convention: `UPPER_SNAKE_CASE`), e.g., `public static final double PI = 3.14159;`.\n\n### `final` (Cannot Change / Extend / Override)\n- **`final` variable:** Can be assigned **only once** (for object references, the *reference* cannot be reassigned, though the object's mutable internal state can still change).\n- **`final` method:** **Cannot be overridden** in a subclass, though it **can be overloaded** with different parameters.\n- **`final` class:** **Cannot be subclassed** (e.g., `String`, `Integer`, `Math`, `Enum`).\n\n```java\npublic class Square {\n    private final double sideLength;                  // assigned once in constructor\n    public static final int NUMBER_OF_SIDES = 4;      // shared class constant\n    private static int count = 0;                     // shared mutable counter\n\n    public Square(double sideLength) {\n        this.sideLength = sideLength;\n        count++;\n    }\n\n    public static int getCount() { return count; }    // no 'this'; cannot read sideLength\n    public final double area() { return sideLength * sideLength; } // cannot override\n}\n```",
+          "examplesMarkdown": "**Classic compile-error check:**\n\n```java\npublic class Demo {\n    private int x = 5;\n    public static void printX() {\n        // System.out.println(x);   // COMPILE ERROR: non-static variable x from static context\n        Demo d = new Demo();\n        System.out.println(d.x);    // OK: accessing via an explicit object reference\n    }\n}\n```",
+          "media": [],
+          "prompt": "**`static` and `final` Semantics (Short Answer)**\n\n1. Explain why a `static` method cannot directly access a non-static instance field.\n2. State what the `final` keyword prevents when applied to: (a) a variable, (b) a method, and (c) a class. Also state whether a `final` method can be **overloaded**.",
+          "questionType": "short_answer",
+          "mcqOptions": [],
+          "mcqCorrectIndices": [],
+          "mcqMultiSelect": false,
+          "acceptedAnswer": "A static method belongs to the class rather than any specific object, so it has no implicit this parameter and does not know which instance's field to read. The final keyword prevents: (a) a variable from being reassigned after initialization (for references, the reference cannot change), (b) a method from being overridden in subclasses, and (c) a class from being inherited/subclassed (e.g., String, Math). Yes, a final method can still be overloaded with a different parameter list.",
+          "workedSolutionMarkdown": "### Model Answer\n\n1. **Why `static` cannot access non-static fields:** A `static` method belongs to the class itself rather than an instance, so it has **no implicit `this` parameter**. Without a calling object, Java does not know which instance's copy of the non-static field to access (unless an object reference is passed in or created explicitly).\n2. **Effects of `final`:**\n   - **Variable:** Cannot be reassigned once initialized (blank `final` instance fields must be initialized in every constructor).\n   - **Method:** Cannot be **overridden** by a subclass.\n   - **Class:** Cannot be **extended/subclassed** (e.g., `String`, `Integer`, `Math`).\n3. **Can a `final` method be overloaded?** **Yes.** Overloading defines a different signature (parameter list) rather than replacing the inherited implementation."
+        }
+      ]
+    },
+    {
+      "slug": "2me3-ch2-inheritance-polymorphism",
+      "title": "Inheritance, Overriding, Overloading & Polymorphism",
+      "slideRange": "Week 3-2, 3-3, Midterm Review",
+      "microconcepts": [
+        {
+          "slug": "2me3-ch2-inheritance-and-isa-hasa",
+          "title": "Inheritance (extends), Is-a vs. Has-a & super",
+          "explanationMarkdown": "**Inheritance** models an **is-a** specialization hierarchy using `extends`. A derived class (**subclass / child**) inherits accessible fields and methods from its base class (**superclass / parent**), can add new members, and can override methods to customize behavior.\n\n```java\npublic class Animal {\n    public void breathe() { System.out.println(\"Breathing...\"); }\n}\npublic class Pet extends Animal {\n    protected String name;\n}\npublic class Dog extends Pet {\n    public void bark() { System.out.println(name + \" says Woof!\"); }\n}\n```\n\n**Single Class Inheritance in Java:**\n- Every Java class extends **at most one** direct superclass (`class Dog extends Pet`).\n- If you omit `extends`, the class implicitly extends `java.lang.Object`.\n\n**`is-a` (Inheritance) vs. `has-a` (Composition):**\n- Use **inheritance** only when the subclass truly *is a* specialized form of the superclass: `Car extends Vehicle`, `Dog extends Pet`, `RightTriangle extends Triangle`.\n- Use **composition** (storing another object as an instance field) for **has-a** relationships: a `School` *has* `Student[]` (a `Student` is NOT a `School`), a `Car` *has* an `Engine`.\n\n**Using `super`:** Inside a subclass, `super.method(...)` invokes the superclass's overridden version (e.g., `return super.getSalary() + bonus;` in `Manager`).",
+          "examplesMarkdown": "**Overriding and reusing superclass logic with `super` (Week 3-2 Slide 17):**\n\n```java\npublic class Employee {\n    private float salary = 50000f;\n    public float getSalary() { return salary; }\n}\n\npublic class Manager extends Employee {\n    private float bonus = 10000f;\n    @Override\n    public float getSalary() {\n        return super.getSalary() + bonus; // calls Employee.getSalary()\n    }\n}\n```",
+          "media": [
+            {
+              "src": "/media/2me3/ch2/w03-slide-13-inheritance.png",
+              "alt": "Inheritance hierarchy diagram showing Animal as base class, Pet and Wild as subclasses, and Dog and Cat extending Pet",
+              "caption": "Week 3-2 Slide 13: Multi-level inheritance hierarchy modeled with extends"
+            }
+          ],
+          "prompt": "**Inheritance vs. Composition (Short Answer)**\n\nDistinguish between an **is-a** relationship and a **has-a** relationship in OOP. For each pair below, state whether you should use **inheritance (`extends`)** or **composition (a field)**, and briefly justify:\n1. `Car` and `Vehicle`\n2. `School` and `Student`\n3. `Book` and `Textbook`\n4. `Game` and `Agent`",
+          "questionType": "short_answer",
+          "mcqOptions": [],
+          "mcqCorrectIndices": [],
+          "mcqMultiSelect": false,
+          "acceptedAnswer": "An is-a relationship means the derived class is a specialized type of the base class and should use inheritance (extends). A has-a relationship means one class contains another as a component/field and should use composition. 1) Car extends Vehicle (is-a). 2) School has Student objects as a field (composition / has-a). 3) Textbook extends Book (is-a, note Book extends Textbook would be backwards). 4) Game has Agent objects as a field (composition / has-a).",
+          "workedSolutionMarkdown": "### Model Answer\n\n- **`is-a` (inheritance via `extends`):** Appropriate when the subclass is a specialized version of the superclass and needs its full contract.\n- **`has-a` (composition via fields):** Appropriate when one object contains or owns instances of another.\n\nClassification:\n1. **`Car` / `Vehicle`:** **Inheritance** (`class Car extends Vehicle`) — a `Car` *is a* `Vehicle`.\n2. **`School` / `Student`:** **Composition** (`class School { private List<Student> students; }`) — a `School` *has* `Student`s.\n3. **`Book` / `Textbook`:** **Inheritance**, specifically **`class Textbook extends Book`** — a `Textbook` *is a* `Book` (NOT `Book extends Textbook`, which reverses the hierarchy from Week 3-3 Slide 4!).\n4. **`Game` / `Agent`:** **Composition** (`class Game { private List<Agent> agents; }`) — a `Game` *has* `Agent`s."
+        },
+        {
+          "slug": "2me3-ch2-inheriting-builtin-classes",
+          "title": "Extending Built-in Classes & the java.lang.Object Contract",
+          "explanationMarkdown": "Java's standard library classifies built-in classes into distinct inheritance categories (Week 3-3 Slide 9):\n- **Designed to be extended:** e.g., `ArrayList`, `HashMap` (e.g., `class OddNumberList extends ArrayList<Integer>`).\n- **Cannot be extended (`final`):** e.g., `String`, `Integer`, `Double`, `Math`, `Enum`.\n- **Must be subclassed (`abstract`):** e.g., `InputStream`, `AbstractList`.\n- **Utility classes (private constructor / not meant for extension):** e.g., `Collections`, `Arrays`.\n\nEvery class implicitly inherits from **`java.lang.Object`**, which defines three essential methods you should override for value-like classes:\n\n```java\nimport java.util.Objects;\n\npublic class Point {\n    private final int x, y;\n    public Point(int x, int y) { this.x = x; this.y = y; }\n\n    @Override\n    public boolean equals(Object o) {\n        if (this == o) return true;\n        if (!(o instanceof Point other)) return false;\n        return this.x == other.x && this.y == other.y;\n    }\n\n    @Override\n    public int hashCode() {\n        return Objects.hash(x, y); // equal objects MUST have equal hashCodes!\n    }\n\n    @Override\n    public String toString() {\n        return \"(\" + x + \", \" + y + \")\";\n    }\n}\n```\n\n**`equals` / `hashCode` Contract:** Whenever `a.equals(b)` is `true`, `a.hashCode() == b.hashCode()` **must** also be `true` (critical for `HashMap`/`HashSet`).",
+          "examplesMarkdown": "**Extending `ArrayList<Integer>` (Week 3-2 Slide 21):**\n\n```java\nimport java.util.ArrayList;\n\npublic class OddNumberList extends ArrayList<Integer> {\n    @Override\n    public boolean add(Integer n) {\n        if (n % 2 == 0) {\n            throw new IllegalArgumentException(\"Only odd numbers allowed: \" + n);\n        }\n        return super.add(n);\n    }\n}\n```",
+          "media": [
+            {
+              "src": "/media/2me3/ch2/w03-slide-21-inheritance-builtin-classes.png",
+              "alt": "Slide showing inheritance with built-in Java class ArrayList via OddNumberList example",
+              "caption": "Week 3-2 Slide 21: Non-final built-in classes like ArrayList can be subclassed to enforce custom rules"
+            }
+          ],
+          "prompt": "Which of the following Java class declarations will **FAIL to compile** because the superclass is marked `final` in the Java standard library?",
+          "questionType": "mcq",
+          "mcqOptions": [
+            "`class OddNumberList extends ArrayList<Integer> {}`",
+            "`class CustomMap extends HashMap<String, Integer> {}`",
+            "`class LoudString extends String {}`",
+            "`class MyException extends Exception {}`"
+          ],
+          "mcqCorrectIndices": [
+            2
+          ],
+          "mcqMultiSelect": false,
+          "acceptedAnswer": "class LoudString extends String {}",
+          "workedSolutionMarkdown": "### Explanation\n\n- `java.lang.String` (along with boxed primitives like `Integer`, `Double`, and `Math`) is declared **`final`** for immutability and security, so extending it fails at compile time.\n- `ArrayList`, `HashMap`, and `Exception` are non-`final` classes designed to be extended."
+        },
+        {
+          "slug": "2me3-ch2-overriding-vs-overloading-dispatch",
+          "title": "Overriding vs. Overloading: Compile-Time vs. Runtime Dispatch",
+          "explanationMarkdown": "Every variable has a **static (declared) type** (checked by the compiler), and every object has a **runtime (actual) type** (created by `new`, known by the JVM):\n\n```java\nPet p = new Dog();\n// Static type of p  = Pet  (decides WHAT you are allowed to call)\n// Runtime type of p = Dog  (decides WHICH override actually runs)\n```\n\n**Two-Stage Method Resolution (Midterm Review Slides 37–40):**\n1. **Overloading (Compile Time):** Same method name, **different parameter lists**. The compiler picks the exact **method signature** using the **static (declared) types** of the receiver and arguments.\n2. **Overriding (Runtime Dynamic Dispatch):** Same method name, **same parameter list** in a subclass (always annotate with `@Override`). The JVM picks whose **implementation runs** using the **actual (runtime) type** of the receiver.\n\n```java\nclass Pet {}\nclass Dog extends Pet {}\nclass Owner {\n    void care(Pet p) { System.out.println(\"Owner: pet\"); }\n    void care(Dog d) { System.out.println(\"Owner: dog\"); }\n}\nclass SuperOwner extends Owner {\n    @Override void care(Pet p) { System.out.println(\"SuperOwner: pet\"); }\n    @Override void care(Dog d) { System.out.println(\"SuperOwner: dog\"); }\n}\n```\n\n- `Owner o = new SuperOwner();`\n- `Pet p = new Dog();`\n- `o.care(p);` →\n  - **Compile time:** static arg type is `Pet`, so signature chosen is `care(Pet)`.\n  - **Runtime:** actual receiver type is `SuperOwner`, so `SuperOwner.care(Pet)` runs → prints **`SuperOwner: pet`**!\n- `o.care((Dog) p);` → static arg type is `Dog`, actual receiver is `SuperOwner` → prints **`SuperOwner: dog`**!",
+          "examplesMarkdown": "**Using `@Override` as a safety net:**\nIf you accidentally misspell the method name or change its parameter type when intending to override, `@Override` forces a **compile error** instead of silently creating an overload that dynamic dispatch won't call.",
+          "media": [],
+          "prompt": "Using the `Pet`, `Dog`, `Owner`, and `SuperOwner` classes where `Owner` and `SuperOwner` each overload `care(Pet)` and `care(Dog)`, what does the following code print?\n\n```java\nOwner o = new SuperOwner();\nPet p = new Dog();\no.care(p);\n```",
+          "questionType": "mcq",
+          "mcqOptions": [
+            "`Owner: pet`",
+            "`Owner: dog`",
+            "`SuperOwner: pet`",
+            "`SuperOwner: dog`"
+          ],
+          "mcqCorrectIndices": [
+            2
+          ],
+          "mcqMultiSelect": false,
+          "acceptedAnswer": "SuperOwner: pet",
+          "workedSolutionMarkdown": "### Two-Stage Resolution Trace\n\n1. **Compile time (Overloading picks the signature):**\n   - The variable `p` has **static (declared) type `Pet`**.\n   - Therefore, the compiler locks in the signature **`care(Pet)`** (ignoring that `p` points to a `Dog` at runtime).\n2. **Runtime (Overriding picks the implementation):**\n   - The receiver `o` has **actual (runtime) type `SuperOwner`**.\n   - Therefore, the JVM dispatches `care(Pet)` dynamically to **`SuperOwner.care(Pet)`**.\n3. **Output:** `SuperOwner: pet`."
+        },
+        {
+          "slug": "2me3-ch2-polymorphism-and-downcasting",
+          "title": "Polymorphism, instanceof & Safe Downcasting",
+          "explanationMarkdown": "**Polymorphism** (\"many forms\") lets you interact with objects of different subclasses through a **single common superclass or interface type**. Old code written against the base type works seamlessly with new subclasses added later.\n\n```java\nList<Animal> zoo = List.of(new Dog(), new Cat());\nfor (Animal a : zoo) {\n    a.makeSound(); // dynamic dispatch calls Dog.makeSound(), then Cat.makeSound()\n}\n```\n\n**Upcasting vs. Downcasting:**\n- **Upcasting** (subtype → supertype): Always **implicit and safe** (`Animal a = new Dog();`). However, through `a`, the compiler only lets you call members declared on `Animal`.\n- **Downcasting** (supertype → subtype): Must be **explicit** (`Dog d = (Dog) a;`). If the actual runtime object is NOT a `Dog` (e.g., it's a `Cat`), Java throws **`ClassCastException`** at runtime!\n- **Safe downcasting with `instanceof`:**\n\n```java\nif (a instanceof Dog) {\n    Dog d = (Dog) a;   // guaranteed safe\n    d.fetch();\n}\n// Java 16+ pattern matching equivalent:\nif (a instanceof Dog d) {\n    d.fetch();\n}\n```",
+          "examplesMarkdown": "**Why polymorphism eliminates brittle `if/else` or `switch` chains:**\nInstead of checking `if (type.equals(\"dog\")) ... else if (type.equals(\"cat\")) ...` everywhere, each subclass encapsulates its own `@Override makeSound()`. Adding `class Bird extends Animal` requires **zero** edits to the loop above.",
+          "media": [
+            {
+              "src": "/media/2me3/ch2/w03-slide-17-polymorphism-alternative.png",
+              "alt": "Polymorphism alternative showing subtype-specific behavior handled cleanly through a common interface",
+              "caption": "Week 3-3 Slide 17: Polymorphism lets client code invoke a single method across different concrete types"
+            }
+          ],
+          "prompt": "**Polymorphism & Safe Downcasting (Short Answer)**\n\nGiven `Animal a = new Cat();`:\n1. What happens at **compile time** and **runtime** if you write `Dog d = (Dog) a;` directly?\n2. Show how to guard this downcast safely in Java using `instanceof` (classic or Java 16+ pattern matching), and explain why polymorphism usually lets you avoid downcasting altogether.",
+          "questionType": "short_answer",
+          "mcqOptions": [],
+          "mcqCorrectIndices": [],
+          "mcqMultiSelect": false,
+          "acceptedAnswer": "Dog d = (Dog) a compiles because Dog is a subtype of Animal, but throws a ClassCastException at runtime because the actual object is a Cat. Guard it with if (a instanceof Dog d) { d.fetch(); } (or check a instanceof Dog before casting). Polymorphism lets you define shared methods (like makeSound) in the supertype/interface and override them in subclasses so callers invoke a.makeSound() directly via dynamic dispatch without checking concrete types or downcasting.",
+          "workedSolutionMarkdown": "### Model Answer\n\n1. **Direct cast `Dog d = (Dog) a;`:**\n   - **Compile time:** Succeeds, because `Dog` is a subclass of `Animal` so the cast is statically plausible.\n   - **Runtime:** Throws **`ClassCastException`**, because `a`'s actual runtime object is a `Cat`, not a `Dog`.\n2. **Safe downcast:**\n\n```java\nif (a instanceof Dog) {\n    Dog d = (Dog) a;\n    d.fetch();\n}\n// Or Java 16+ pattern matching:\nif (a instanceof Dog d) {\n    d.fetch();\n}\n```\n\n3. **Why polymorphism avoids downcasting:** By putting common behavior (e.g., `makeSound()`) on the base class or interface and overriding it in subclasses, callers simply invoke `a.makeSound()` and rely on runtime dynamic dispatch—keeping code extensible when new subtypes are added."
+        }
+      ]
+    },
+    {
+      "slug": "2me3-ch2-abstraction-interfaces",
+      "title": "Abstraction: Abstract Classes vs. Interfaces in Java",
+      "slideRange": "Week 3-3, 4-1",
+      "microconcepts": [
+        {
+          "slug": "2me3-ch2-abstract-classes",
+          "title": "Abstract Classes: Partial Implementation & Shared State",
+          "explanationMarkdown": "**Abstraction** hides implementation details and exposes only essential features—focusing on *what* an object does rather than *how* it does it.\n\nAn **`abstract class`** in Java:\n- **Cannot be instantiated directly** (`new Shape(\"red\")` is a compile error).\n- Can hold **instance fields** (mutable or `final`), **constructors** (invoked via `super(...)` by subclasses), **concrete methods**, and **`abstract` methods** (no body, ending in `;`).\n- Any concrete subclass extending an abstract class **must implement all inherited abstract methods** (otherwise the subclass must also be declared `abstract`).\n\n```java\npublic abstract class Shape {\n    protected String color;\n\n    public Shape(String color) {\n        this.color = color;\n    }\n\n    public abstract double calculateArea();      // must be implemented by subclasses\n    public abstract double calculatePerimeter();\n\n    public void displayShapeInfo() {             // shared concrete method\n        System.out.println(\"This is a \" + color + \" shape.\");\n    }\n}\n\npublic class Circle extends Shape {\n    private double radius;\n    public Circle(String color, double radius) {\n        super(color);\n        this.radius = radius;\n    }\n    @Override public double calculateArea() { return Math.PI * radius * radius; }\n    @Override public double calculatePerimeter() { return 2 * Math.PI * radius; }\n}\n```",
+          "examplesMarkdown": "**Course Example (`BankAccount` from Week 3-3 Slide 30):**\n- `abstract class BankAccount` holds shared `balance` state and concrete `deposit(double)` logic, plus abstract `withdraw(double)` or `applyInterest()`.\n- Concrete subclasses `CheckingAccount` and `SavingAccount` implement their own withdrawal/interest rules.",
+          "media": [],
+          "prompt": "**Abstract Classes (Short Answer)**\n\n1. Can an `abstract class` have a **constructor** even though you cannot call `new` on it directly? Explain why or why not.\n2. List **two** differences between an `abstract class` and a concrete class, and give a short Java example scenario where an `abstract class` is preferable to a concrete base class.",
+          "questionType": "short_answer",
+          "mcqOptions": [],
+          "mcqCorrectIndices": [],
+          "mcqMultiSelect": false,
+          "acceptedAnswer": "Yes, an abstract class can have a constructor. Even though it cannot be instantiated directly with new, its constructor runs via super(...) when a concrete subclass is instantiated to initialize shared fields. Two differences from a concrete class: (1) an abstract class cannot be instantiated directly, and (2) it can declare abstract methods without bodies that subclasses must implement. For example, BankAccount holds a shared balance field and concrete deposit() method, while forcing CheckingAccount and SavingAccount to implement their own abstract withdraw() or interest rules.",
+          "workedSolutionMarkdown": "### Model Answer\n\n1. **Constructors in abstract classes:** **Yes!** Although you cannot write `new Shape(\"red\")`, subclasses call `super(color)` during their own construction to initialize fields declared in the abstract superclass.\n2. **Two differences from concrete classes:**\n   - Cannot be instantiated directly with `new`.\n   - Can contain `abstract` methods (declared without bodies) that concrete subclasses are forced to override.\n3. **When to prefer an abstract class:** When subclasses share state and partial implementation (`BankAccount` with `protected double balance` and concrete `deposit()`, plus `abstract void applyMonthlyUpdate()`), and a bare generic instance (`new BankAccount()`) makes no domain sense."
+        },
+        {
+          "slug": "2me3-ch2-interfaces-and-contracts",
+          "title": "Interfaces, Implicit Modifiers & Java 8+ default/static Methods",
+          "explanationMarkdown": "An **`interface`** defines a pure **behavioral contract** that unrelated classes can `implements`. A `Robot` and a `Bird` share no inheritance hierarchy, yet both can implement `Flyable`.\n\n**Implicit Modifiers & Rules:**\n- All **fields** in an interface are implicitly **`public static final`** (constants—no per-instance state).\n- Regular **methods** without a body are implicitly **`public abstract`**.\n- **Java 8+ additions:**\n  - **`default` methods:** Provide an optional reusable method body (classes inherit it automatically or override it).\n  - **`static` methods:** Utility methods belonging strictly to the interface itself (`Drawable.printLegend()`).\n- A class can `extend` **one** class while `implement`ing **multiple** interfaces:\n  `public class Dog extends Pet implements Soundable, Trainable { ... }`\n\n```java\npublic interface Drawable {\n    String DEFAULT_COLOR = \"Black\"; // implicitly public static final\n\n    void draw();                    // implicitly public abstract\n\n    default void displayInfo() {    // Java 8+ default method\n        System.out.println(\"Drawable, default color: \" + DEFAULT_COLOR);\n    }\n\n    static void printLegend() {     // Java 8+ static interface method\n        System.out.println(\"Legend: vector shapes\");\n    }\n}\n```",
+          "examplesMarkdown": "**Subtle overriding rule for interfaces:**\nBecause abstract interface methods are implicitly **`public`**, an implementing class **must** declare its overriding method as **`public`**! Omitting `public` makes it package-private, causing a compile error (\"attempting to assign weaker access privileges\").",
+          "media": [],
+          "prompt": "Select **ALL** statements about Java interfaces (Java 8+) that are **TRUE**:",
+          "questionType": "mcq",
+          "mcqOptions": [
+            "Every field declared in an interface is implicitly `public static final`.",
+            "Every method without a body in an interface is implicitly `public abstract`, so implementing classes must declare it `public`.",
+            "An interface can contain mutable per-instance fields that each implementing object modifies independently.",
+            "Interfaces can include `default` methods with bodies and `static` helper methods.",
+            "Unrelated classes (like `Bird` and `Robot`) can both implement the same interface (like `Flyable`)."
+          ],
+          "mcqCorrectIndices": [
+            0,
+            1,
+            3,
+            4
+          ],
+          "mcqMultiSelect": true,
+          "acceptedAnswer": "Every field declared in an interface is implicitly public static final. Every method without a body in an interface is implicitly public abstract, so implementing classes must declare it public. Interfaces can include default methods with bodies and static helper methods. Unrelated classes (like Bird and Robot) can both implement the same interface (like Flyable).",
+          "workedSolutionMarkdown": "### Option-by-Option Breakdown\n\n- **Correct (0):** Interface fields are always constants (`public static final`).\n- **Correct (1):** Abstract interface methods are implicitly `public abstract`; implementing them with weaker visibility (e.g., package-private) fails to compile.\n- **Incorrect (2):** Interfaces **cannot** hold per-instance mutable state—use an abstract class for that.\n- **Correct (3):** Java 8 introduced `default` and `static` methods in interfaces.\n- **Correct (4):** Interfaces capture shared *capabilities* (`Flyable`, `Soundable`, `Transaction`) across unrelated class hierarchies."
+        },
+        {
+          "slug": "2me3-ch2-multiple-inheritance-diamond",
+          "title": "Multiple Inheritance & Resolving the Diamond Problem in Java",
+          "explanationMarkdown": "Java **forbids multiple inheritance with classes** (`class Bat extends Mammal, WingedAnimal` is illegal) to avoid the **diamond problem**—ambiguity over which superclass's inherited **state (fields)** and method implementations a child receives.\n\nHowever, Java **supports multiple inheritance of behavior via interfaces**:\n\n```java\ninterface Flyable {\n    void fly();\n}\ninterface Swimmable {\n    void swim();\n}\nclass Goose implements Flyable, Swimmable {\n    @Override public void fly() { System.out.println(\"The goose is flying.\"); }\n    @Override public void swim() { System.out.println(\"The goose is swimming.\"); }\n}\n```\n\n**What about Java 8+ `default` method conflicts?**\nIf two implemented interfaces both define a `default` method with the exact same signature, Java refuses to guess—the class **must override** the method and can explicitly delegate with **`InterfaceName.super.method()`**:\n\n```java\ninterface A { default void greet() { System.out.println(\"Hello from A\"); } }\ninterface B { default void greet() { System.out.println(\"Hello from B\"); } }\n\nclass C implements A, B {\n    @Override\n    public void greet() {\n        A.super.greet(); // explicitly resolve diamond conflict\n    }\n}\n```",
+          "examplesMarkdown": "**Note on abstract class + interface precedence:** If a class inherits a concrete method from a superclass AND a `default` method with the same signature from an interface, the **superclass method always wins** (\"class wins\" rule).",
+          "media": [
+            {
+              "src": "/media/2me3/ch2/w03-slide-21-multiple-inheritance.png",
+              "alt": "Diamond inheritance diagram showing Animal at top, Mammal and WingedAnimal branching, and Bat inheriting from both",
+              "caption": "Week 3-3 Slide 21: Java forbids multiple class inheritance (diamond problem) but allows multiple interface implementation"
+            }
+          ],
+          "prompt": "Interfaces `A` and `B` both declare `default void greet()`. If you write `class C implements A, B { }` without overriding `greet()`, what happens?",
+          "questionType": "mcq",
+          "mcqOptions": [
+            "Java compiles cleanly and automatically calls `A.greet()` because `A` is listed first.",
+            "Java compiles cleanly and automatically calls both `A.greet()` and `B.greet()` in order.",
+            "Compilation fails until `C` overrides `greet()` itself (optionally calling `A.super.greet()` or `B.super.greet()`).",
+            "It compiles cleanly but throws an `AmbiguousMethodException` at runtime."
+          ],
+          "mcqCorrectIndices": [
+            2
+          ],
+          "mcqMultiSelect": false,
+          "acceptedAnswer": "Compilation fails until C overrides greet() itself (optionally calling A.super.greet() or B.super.greet()).",
+          "workedSolutionMarkdown": "### Explanation\n\n- When two unrelated interfaces provide conflicting `default` implementations with the same signature, Java does **not** pick one by declaration order.\n- Instead, the compiler reports an error requiring `C` to explicitly override `greet()`.\n- Inside `C.greet()`, you can provide custom logic or explicitly invoke `A.super.greet()` / `B.super.greet()`."
+        },
+        {
+          "slug": "2me3-ch2-four-pillars-synthesis",
+          "title": "Reading Code for All Four OOP Pillars & Abstract Class vs. Interface",
+          "explanationMarkdown": "A classic COMPSCI 2ME3 exam question (Week 4-1 Slide 10 & Midterm Review Question #7) gives you a short Java snippet and asks you to map each of the **four OOP pillars** to specific lines:\n\n```java\ninterface Drawable {\n    void draw();                                  // Abstraction (contract)\n}\n\nabstract class Shape implements Drawable {\n    private String color;                         // Encapsulation (private state)\n    public abstract double area();                // Abstraction (partial contract)\n}\n\nclass Circle extends Shape {                      // Inheritance (is-a)\n    @Override public void draw() { System.out.println(\"Drawing circle\"); }\n    @Override public double area() { return 3.14 * 2 * 2; }\n}\n\nShape s = new Circle();                           // Polymorphism (supertype ref)\ns.draw();                                         // Dynamic dispatch at runtime\n```\n\n**Quick Decision Guide — `abstract class` vs. `interface`:**\n\n| Criterion | `abstract class` | `interface` |\n| :--- | :--- | :--- |\n| Inheritance limit | Single (`extends` 1 class) | Multiple (`implements` many) |\n| Instance state | Yes (mutable/`final` fields) | No (only `public static final`) |\n| Constructors | Yes (called via `super(...)`) | No |\n| Relationship | Tight **is-a** template | Flexible **can-do** contract |",
+          "examplesMarkdown": "**Midterm Tip:** When asked *\"How are the four OOP concepts reflected in this code?\"*, always point to **exact lines or keywords**:\n- **Encapsulation:** `private String color;`\n- **Inheritance:** `class Circle extends Shape`\n- **Polymorphism:** `Shape s = new Circle(); s.draw();`\n- **Abstraction:** `interface Drawable`, `abstract class Shape`, `abstract double area();`",
+          "media": [],
+          "prompt": "**Synthesis: Four OOP Pillars (Short Answer)**\n\nIdentify the **specific line or construct** in the snippet below that demonstrates each of the four OOP pillars (**Encapsulation**, **Inheritance**, **Polymorphism**, **Abstraction**), and state why `Drawable` is an `interface` rather than an `abstract class`.\n\n```java\ninterface Drawable { void draw(); }\nabstract class Shape implements Drawable {\n    private String color;\n    abstract double area();\n}\nclass Circle extends Shape {\n    public void draw() { System.out.println(\"Drawing circle\"); }\n    public double area() { return Math.PI * 2 * 2; }\n}\nShape s = new Circle();\ns.draw();\n```",
+          "questionType": "short_answer",
+          "mcqOptions": [],
+          "mcqCorrectIndices": [],
+          "mcqMultiSelect": false,
+          "acceptedAnswer": "Encapsulation is shown by private String color inside Shape, hiding internal state. Inheritance is shown by class Circle extends Shape (and Shape implementing Drawable). Abstraction is shown by interface Drawable, abstract class Shape, and abstract double area() which expose what objects do without concrete details. Polymorphism is shown by Shape s = new Circle(); s.draw(); where a supertype reference invokes Circle's overridden draw() at runtime. Drawable is an interface because it defines a pure behavioral contract (draw) with no shared instance state, allowing unrelated classes to implement it alongside other interfaces.",
+          "workedSolutionMarkdown": "### Model Answer\n\n- **Encapsulation:** `private String color;` — hides internal state inside `Shape`.\n- **Inheritance:** `class Circle extends Shape` (reuses/specializes `Shape`).\n- **Abstraction:** `interface Drawable`, `abstract class Shape`, and `abstract double area();` — specifies *what* operations exist while hiding *how* they are implemented.\n- **Polymorphism:** `Shape s = new Circle(); s.draw();` — treats a `Circle` through its `Shape` supertype and dynamically dispatches `Circle.draw()` at runtime.\n- **Why `Drawable` is an `interface`:** Drawing is a pure behavioral contract (*can-do*) with no shared instance fields. Making it an interface lets unrelated classes (e.g., `Button`, `Sprite`, `Shape`) implement `Drawable` even if they already extend a different superclass."
+        }
+      ]
+    }
+  ]
+}

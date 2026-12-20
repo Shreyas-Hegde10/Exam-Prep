@@ -1,0 +1,223 @@
+{
+  "chapterNumber": 6,
+  "title": "Software Testing & Software Evolution",
+  "concepts": [
+    {
+      "slug": "2me3-ch6-testing-vv-partitions",
+      "title": "Verification vs. Validation, Unit Testing & Partition Testing",
+      "slideRange": "Week 12-1 Slides 19–37; Week 12-2 Slides 5–17",
+      "microconcepts": [
+        {
+          "slug": "2me3-ch6-vv-and-defect-vs-validation",
+          "title": "Verification vs. Validation & Goals of Testing",
+          "explanationMarkdown": "Software testing aims to show that a program does what it is expected to do and to discover defects before release. As Dijkstra's classic maxim emphasizes, **testing can only reveal the presence of errors, never their absence**.\n\nTesting sits inside the broader **Verification and Validation (V&V)** process:\n- **Verification** (*\"Are we building the product right?\"*): checks that the software conforms to its written **specification**.\n- **Validation** (*\"Are we building the right product?\"*): checks that the software actually meets the **customer's real needs**.\n\nThe goal of V&V is to establish **confidence** that the software is fit for purpose. The required level of confidence depends on the software's purpose (e.g., safety-critical vs. casual app), user expectations, and the marketing environment.\n\nIn the **input–output model of testing**, let `Ie` be the set of inputs that trigger erroneous behavior:\n- **Validation testing** demonstrates that the system meets its requirements using normal/expected inputs (outside `Ie`). A *successful* validation test shows the system operates as intended.\n- **Defect testing** tries to expose faults where behavior violates the specification by hunting for inputs *inside* `Ie`. A *successful* defect test makes the system fail so the defect can be fixed.",
+          "examplesMarkdown": "```java\nimport static org.junit.jupiter.api.Assertions.*;\nimport org.junit.jupiter.api.Test;\n\nclass SpellCheckerTest {\n    @Test\n    void validationStyle_normalInput_passes() {\n        SpellChecker checker = new SpellChecker();\n        // Confirms expected behavior for a correctly spelled sentence\n        assertTrue(checker.findMisspellings(\"Hello world\").isEmpty());\n    }\n\n    @Test\n    void defectStyle_edgeCaseInput_exposesBugIfUnhandled() {\n        SpellChecker checker = new SpellChecker();\n        // Hunts for inputs in Ie (e.g., null, empty string, punctuation-only)\n        assertThrows(IllegalArgumentException.class,\n                () -> checker.findMisspellings(null));\n    }\n}\n```\n\n- **Verification passed, validation failed**: A team builds a bug-free spell-checker matching its spec, but users actually needed a *grammar* checker.\n- **Verification failed**: A spell-checker crashes on `null` input or misses misspelled words that its specification promised to flag.",
+          "media": [
+            {
+              "src": "/media/2me3/ch6/w12-slide-22-input-output-testing-model.png",
+              "alt": "Input-output model of testing showing input set I, erroneous inputs Ie, system, output set O, and erroneous outputs Oe",
+              "caption": "Input–output model of testing (Week 12-1, Slide 22): defect testing searches for inputs in Ie that produce erroneous outputs in Oe."
+            }
+          ],
+          "prompt": "Your team built a flawless spell-checker that accurately flags every misspelled word according to its specification. However, users complain that what they actually needed was a grammar checker to fix sentence structure. Which V&V issue does this illustrate?",
+          "questionType": "mcq",
+          "mcqOptions": [
+            "Verification passed, but validation failed",
+            "Validation passed, but verification failed",
+            "Both verification and validation failed",
+            "This is strictly a unit-testing coverage issue, not a V&V issue"
+          ],
+          "mcqCorrectIndices": [0],
+          "mcqMultiSelect": false,
+          "acceptedAnswer": "Verification passed, but validation failed",
+          "workedSolutionMarkdown": "**Correct answer: Verification passed, but validation failed.**\n\n- **Verification** (*\"Are we building the product right?\"*) succeeded because the spell-checker conforms faithfully to its written specification.\n- **Validation** (*\"Are we building the right product?\"*) failed because the delivered product does not match what users actually required (a grammar checker)."
+        },
+        {
+          "slug": "2me3-ch6-inspections-vs-testing",
+          "title": "Software Inspections (Static) vs. Dynamic Testing",
+          "explanationMarkdown": "V&V combines two **complementary** techniques:\n- **Software testing (dynamic verification)**: executes the program with test data and observes its runtime behavior.\n- **Software inspections (static verification)**: analyzes static system representations (source code, design models, requirements documents) without executing the code, optionally assisted by static-analysis tools.\n\n**Advantages of inspections:**\n1. Because code is not executed, you do not have to worry about **interactions between errors** masking one another.\n2. You can inspect **incomplete versions** of a system without building test harnesses.\n3. Inspections evaluate **broader quality attributes** such as standards compliance, portability, maintainability, and coding style.\n\n**Why inspections cannot replace testing:**\n- Inspections check conformance with a *specification*, not with the customer's *real requirements*.\n- Inspections cannot directly verify runtime **non-functional properties** such as performance, throughput, or usability.",
+          "examplesMarkdown": "**Static Inspection Checklist (Java Example):**\n```java\n// Inspection catches: null dereference risk, magic number, missing validation\npublic double applyDiscount(String code, double price) {\n    if (code.equals(\"SAVE10\")) { // Risk: NullPointerException if code == null\n        return price * 0.9;      // Magic number; no check for price < 0\n    }\n    return price;\n}\n```\n- **Static review finding**: Replace `code.equals(\"SAVE10\")` with `\"SAVE10\".equals(code)`, guard against negative `price`, and extract named constants.\n- **Dynamic JUnit test complement**: Execute with real inputs and measure response time/behavior under edge cases.",
+          "media": [],
+          "prompt": "Why are software inspections and dynamic testing considered complementary rather than interchangeable? State two advantages of inspections and two things inspections cannot verify.",
+          "questionType": "short_answer",
+          "mcqOptions": [],
+          "mcqCorrectIndices": [],
+          "mcqMultiSelect": false,
+          "acceptedAnswer": "Inspections are static analysis of source code or documents, while testing is dynamic execution of the program. Advantages of inspections include no masking/interactions between errors, ability to inspect incomplete systems, and checking broader qualities like coding standards, portability, and maintainability. Inspections cannot replace testing because they cannot check conformance with real customer requirements or runtime non-functional characteristics such as performance and usability.",
+          "workedSolutionMarkdown": "1. **Core distinction**: Inspections are **static verification** (analyzing code/models without running them), while testing is **dynamic verification** (executing the program and observing outputs).\n2. **Advantages of inspections** (any two):\n   - No concern about **interactions between errors** masking bugs during execution.\n   - Can inspect **incomplete versions** without extra setup costs.\n   - Check broader qualities: **standards compliance, portability, maintainability, and coding style**.\n3. **What inspections cannot verify**:\n   - Conformance with the **customer's real requirements** (only conformance with a written specification).\n   - Runtime **non-functional characteristics** such as **performance** and **usability**."
+        },
+        {
+          "slug": "2me3-ch6-unit-testing-junit-basics",
+          "title": "Development Testing Stages & Automated JUnit 5 Unit Tests",
+          "explanationMarkdown": "**Development testing** covers all testing performed by the team building the system across three levels:\n1. **Unit testing**: tests individual functions, methods, or object classes **in isolation** (defect testing). Complete coverage of a class means testing all operations, getting/setting all attributes, and exercising the object in all possible states (inheritance complicates this).\n2. **Component testing**: integrates several units into a composite component and focuses on testing **component interfaces**.\n3. **System testing**: integrates components (including reusable/COTS parts and work from multiple teams) and tests **component interactions** across the whole system.\n\n**Automated Unit Testing (e.g., JUnit 5):**\nEvery automated unit test follows the **Setup → Call → Assertion** structure (often called Arrange–Act–Assert):\n- **Setup (`@BeforeEach` / Arrange)**: initialize the object, inputs, and expected output.\n- **Call (Act)**: invoke the method under test.\n- **Assertion (Assert)**: verify the actual result matches the expected result (e.g., `assertEquals`, `assertTrue`, `assertThrows`).",
+          "examplesMarkdown": "```java\nimport static org.junit.jupiter.api.Assertions.*;\nimport org.junit.jupiter.api.BeforeEach;\nimport org.junit.jupiter.api.Test;\n\nclass InterestCalculatorTest {\n    private InterestCalculator calc;\n\n    @BeforeEach\n    void setUp() {\n        // 1. Setup: fresh instance before every test\n        calc = new InterestCalculator();\n    }\n\n    @Test\n    void calculateInterest_normalInputs_returnsSimpleInterest() {\n        // 2. Call\n        double result = calc.calculateInterest(1000.0, 0.05, 2);\n        // 3. Assertion (delta accounts for floating-point rounding)\n        assertEquals(100.0, result, 1e-6);\n    }\n\n    @Test\n    void calculateInterest_negativePrincipal_throwsException() {\n        assertThrows(IllegalArgumentException.class,\n                () -> calc.calculateInterest(-500.0, 0.05, 2));\n    }\n}\n```",
+          "media": [],
+          "prompt": "What are the three structural parts of an automated unit test in a framework like JUnit, and how does the focus of unit testing differ from component testing and system testing?",
+          "questionType": "short_answer",
+          "mcqOptions": [],
+          "mcqCorrectIndices": [],
+          "mcqMultiSelect": false,
+          "acceptedAnswer": "An automated unit test has three parts: (1) setup (initialize the system, inputs, and expected outputs, e.g., with @BeforeEach), (2) call (invoke the method or object under test), and (3) assertion (compare the actual result to the expected result, e.g., assertEquals or assertThrows). Unit testing tests individual methods or classes in isolation; component testing tests composite component interfaces; system testing tests interactions across the integrated system as a whole.",
+          "workedSolutionMarkdown": "**Three parts of an automated unit test:**\n1. **Setup**: initialize the object/system state, inputs, and expected output (e.g., `@BeforeEach` in JUnit 5).\n2. **Call**: invoke the target method or object.\n3. **Assertion**: compare the actual return value or exception with the expected outcome (`assertEquals`, `assertThrows`, etc.).\n\n**Scope comparison within Development Testing:**\n- **Unit testing**: individual functions/methods/classes **in isolation**.\n- **Component testing**: composite components via their **interfaces**.\n- **System testing**: **interactions** among all integrated components (including reused/COTS subsystems)."
+        },
+        {
+          "slug": "2me3-ch6-partition-and-guideline-testing",
+          "title": "Equivalence Partitioning & Guideline-Based Testing",
+          "explanationMarkdown": "Because exhaustive testing is impossible, unit test cases should cover both **normal operation** and **abnormal inputs** (checking graceful error handling without crashes). Two key selection strategies are:\n\n1. **Partition Testing (Equivalence Partitioning)**:\n   - Divide inputs (and outputs) into groups (**equivalence partitions**) where values share common characteristics and are processed the same way.\n   - Select representative test cases from **each partition**, and always probe the **boundaries** between partitions where off-by-one bugs (`<` vs. `<=`) commonly hide.\n\n2. **Guideline-Based Testing**:\n   - Uses experience of common programmer mistakes to choose inputs:\n     - Force the system to trigger **all error messages**.\n     - Design inputs that cause **overflow**, or make results too large/too small.\n     - Repeat the same input or sequence multiple times.\n   - **Sequence guidelines**: test sequences of **zero length**, **single element**, **different sizes**, and access the **first, middle, and last** elements.",
+          "examplesMarkdown": "```java\nimport static org.junit.jupiter.api.Assertions.*;\nimport org.junit.jupiter.api.Test;\n\nclass ShippingCalculatorTest {\n    private final ShippingCalculator calc = new ShippingCalculator();\n\n    @Test\n    void partitionUnder50_andUpperBoundary49() {\n        assertEquals(5.0, calc.shippingCost(25.0), 1e-6); // interior\n        assertEquals(5.0, calc.shippingCost(49.0), 1e-6); // boundary\n    }\n\n    @Test\n    void partition50To100_boundaries() {\n        assertEquals(2.0, calc.shippingCost(50.0), 1e-6);  // lower boundary\n        assertEquals(2.0, calc.shippingCost(75.0), 1e-6);  // interior\n        assertEquals(2.0, calc.shippingCost(100.0), 1e-6); // upper boundary\n    }\n\n    @Test\n    void partitionOver100_andAbnormalNegative() {\n        assertEquals(0.0, calc.shippingCost(101.0), 1e-6); // just over boundary\n        assertThrows(IllegalArgumentException.class,\n                () -> calc.shippingCost(-1.0));            // abnormal partition\n    }\n}\n```",
+          "media": [
+            {
+              "src": "/media/2me3/ch6/w12-slide-35-partition-testing.png",
+              "alt": "Equivalence partitioning diagram mapping valid and invalid input partitions to output partitions",
+              "caption": "Partition testing (Week 12-1, Slide 35): pick representative and boundary inputs from every equivalence partition."
+            }
+          ],
+          "prompt": "A shipping-cost function charges $5 for orders under $50, $2 for orders from $50 to $100 inclusive, and $0 for orders over $100. Using partition testing with boundary awareness, which set of test values provides the BEST focused coverage of the partition boundaries?",
+          "questionType": "mcq",
+          "mcqOptions": [
+            "$25, $75, $125",
+            "$49, $50, $100, $101",
+            "$1, $50, $100",
+            "$10, $20, $30, $40"
+          ],
+          "mcqCorrectIndices": [1],
+          "mcqMultiSelect": false,
+          "acceptedAnswer": "$49, $50, $100, $101",
+          "workedSolutionMarkdown": "**Correct answer: `$49, $50, $100, $101`.**\n\n- The three valid equivalence partitions are `< $50`, `$50–$100`, and `> $100`.\n- Testing right on each side of the transitions (`$49` vs. `$50`, and `$100` vs. `$101`) exercises **every partition** *and* catches the most common bugs: off-by-one boundary errors (`<` vs. `<=` and `>` vs. `>=`).\n- Note: `$25, $75, $125` covers the three interiors but misses the boundaries; `$1, $50, $100` misses the `> $100` partition entirely; `$10–$40` only tests one partition."
+        }
+      ]
+    },
+    {
+      "slug": "2me3-ch6-tdd-release-testing",
+      "title": "TDD, Component/System/Release Testing & User Testing",
+      "slideRange": "Week 12-1 Slides 38–40; Week 12-2 Slides 18–26; Week 12-3 Slides 3–15",
+      "microconcepts": [
+        {
+          "slug": "2me3-ch6-component-system-interfaces",
+          "title": "Component Interface Testing & System Testing Policies",
+          "explanationMarkdown": "Once individual units pass unit testing, **component testing** checks that composite components behave according to their **interface specification**. Common interface types are:\n- **Parameter interfaces**: data or function references passed between methods.\n- **Shared memory interfaces**: a block of memory shared across subsystems.\n- **Message-passing interfaces**: subsystems request services by exchanging messages.\n\n**Three classes of interface errors:**\n- **Interface misuse**: calling a component with the wrong parameter type, wrong order, or wrong number of arguments.\n- **Interface misunderstanding**: caller makes incorrect assumptions about the called component's behavior (e.g., assuming a binary search doesn't require sorted input).\n- **Timing errors**: producer and consumer run at different speeds, causing out-of-date data to be read.\n\n**Interface testing guidelines**: test parameters at extreme range ends, always test reference/pointer parameters with `null`, use **stress testing** for message-passing systems, and vary data access order in shared-memory systems.\n\n**System testing** integrates all components (including COTS and multi-team code) to verify **interactions**. Because exhaustive system testing is impossible, teams use **use-case testing** and explicit **testing policies** (e.g., every menu function and combination must be tested with both valid and invalid inputs).",
+          "examplesMarkdown": "```java\nimport static org.junit.jupiter.api.Assertions.*;\nimport org.junit.jupiter.api.Test;\n\nclass MovieParserComponentTest {\n    @Test\n    void nullFilePath_throwsIllegalArgument() {\n        // Guideline: always test reference parameters with null\n        MovieParser parser = new MovieParser();\n        assertThrows(IllegalArgumentException.class, () -> parser.load(null));\n    }\n\n    @Test\n    void malformedCsvRow_logsWarningAndContinues() {\n        // Tests interface contract between FileReader and MovieValidator\n        MovieParser parser = new MovieParser();\n        var movies = parser.parseLines(List.of(\n                \"1,Inception,Nolan,2010,Sci-Fi;Action,4.8,1200\",\n                \"bad,row,only-three-fields\"\n        ));\n        assertEquals(1, movies.size());\n        assertEquals(\"Inception\", movies.get(0).title());\n    }\n}\n```",
+          "media": [],
+          "prompt": "Which of the following statements about component interface testing and system testing are TRUE? (Select all that apply)",
+          "questionType": "mcq",
+          "mcqOptions": [
+            "Interface misuse occurs when a caller passes the wrong type, wrong order, or wrong number of parameters",
+            "Timing errors happen when producer and consumer components operate at different speeds and stale data is accessed",
+            "Always testing reference/pointer parameters with null is a recommended interface testing guideline",
+            "Use-case testing is ineffective for system testing because each use case touches only one unit",
+            "Interface misunderstanding occurs when a caller embeds incorrect assumptions about how the component behaves"
+          ],
+          "mcqCorrectIndices": [0, 1, 2, 4],
+          "mcqMultiSelect": true,
+          "acceptedAnswer": "Interface misuse (wrong type/order/number), timing errors (stale data due to speed mismatch), null testing guideline for reference parameters, and interface misunderstanding (incorrect assumptions) are all true.",
+          "workedSolutionMarkdown": "**Correct selections: options 1, 2, 3, and 5.**\n\n- **Interface misuse**: wrong parameter type, order, or count.\n- **Timing errors**: different component speeds cause access to out-of-date information.\n- **Null guideline**: reference/pointer parameters should always be tested with `null`.\n- **Interface misunderstanding**: caller makes incorrect assumptions about the component's contract.\n- Option 4 is **false**: use-case testing is an *effective* system-testing strategy precisely because each use case usually spans **multiple components**, forcing real interactions to occur."
+        },
+        {
+          "slug": "2me3-ch6-tdd-and-regression",
+          "title": "Test-Driven Development (TDD) & Regression Testing",
+          "explanationMarkdown": "**Test-Driven Development (TDD)** interleaves testing and coding by **writing automated tests *before* writing implementation code**. Originating in agile methods like XP, it can also be used in plan-driven processes.\n\n**TDD Process (Red → Green → Refactor):**\n1. Identify a small **increment of functionality** (implementable in a few lines).\n2. Write an **automated test** for that increment (**Red**).\n3. Run the new test alongside all existing tests — it initially **fails** because the code isn't written yet.\n4. **Implement** the minimum code needed to pass the test (**Green**).\n5. Re-run all tests; once all pass, **refactor** if needed and move to the next increment.\n\n**Four Key Benefits of TDD:**\n- **Code coverage**: every code segment written has at least one associated test.\n- **Regression testing**: a regression test suite grows automatically as the system is built.\n- **Simplified debugging**: when a test fails, you know the bug is almost certainly in the newly written code.\n- **System documentation**: the tests themselves serve as executable documentation of behavior.\n\n**Regression testing** verifies that recent changes have not broken previously working code. Automated test suites make regression testing fast and cheap; all tests must pass before committing a change.",
+          "examplesMarkdown": "```java\n// Step 1 (RED): Write the failing JUnit 5 test FIRST\n@Test\nvoid validPassword_requiresLengthAndDigit() {\n    PasswordValidator v = new PasswordValidator();\n    assertFalse(v.isValid(\"abc\"));      // too short\n    assertFalse(v.isValid(\"abcdefgh\")); // missing digit\n    assertTrue(v.isValid(\"abcdefg1\"));  // passes\n}\n\n// Step 2 (GREEN): Write minimal code to make the test pass\npublic class PasswordValidator {\n    public boolean isValid(String pwd) {\n        if (pwd == null || pwd.length() < 8) return false;\n        return pwd.chars().anyMatch(Character::isDigit);\n    }\n}\n\n// Step 3 (REFACTOR): Clean up / add rules (e.g., uppercase) while re-running suite\n```",
+          "media": [],
+          "prompt": "Outline the Test-Driven Development (TDD) process steps and explain any three benefits of TDD along with what regression testing checks.",
+          "questionType": "short_answer",
+          "mcqOptions": [],
+          "mcqCorrectIndices": [],
+          "mcqMultiSelect": false,
+          "acceptedAnswer": "In TDD, you (1) identify a small increment of functionality, (2) write an automated test before coding, (3) run all tests and observe the new test fail, (4) implement the functionality, and (5) re-run all tests until green before moving on. Benefits include high code coverage, an incrementally built regression test suite, simplified debugging (faults are localized to newly added code), and tests acting as system documentation. Regression testing checks that new changes have not broken previously working functionality.",
+          "workedSolutionMarkdown": "**TDD cycle (Red–Green–Refactor):**\n1. Pick a small increment of functionality.\n2. Write an automated test for it before writing production code.\n3. Run the suite — confirm the new test fails (**Red**).\n4. Implement just enough code to pass the test (**Green**).\n5. Re-run all tests; refactor if needed, then repeat for the next increment.\n\n**Benefits (any three):**\n- **Code coverage**: every written code segment has at least one test.\n- **Regression testing**: builds an automated regression suite incrementally.\n- **Simplified debugging**: newly failing tests point straight to the newly written code.\n- **System documentation**: tests document expected behavior.\n\n**Regression testing**: re-running tests after a change to ensure previously working features were not broken."
+        },
+        {
+          "slug": "2me3-ch6-release-and-user-testing",
+          "title": "Release Testing vs. User Testing (Alpha, Beta, Acceptance)",
+          "explanationMarkdown": "After development testing, software moves through **release testing** and **user testing**:\n\n**Release Testing (Validation, usually Black-Box):**\n- Conducted by a **separate testing team** on a complete version before external release.\n- Unlike system testing (defect testing by developers), release testing checks that the system meets its requirements and is fit for external use (**validation testing**).\n- Techniques:\n  - **Requirements-based testing**: derive tests directly from each testable requirement.\n  - **Scenario testing**: build tests from typical user stories / usage scenarios.\n  - **Performance & stress testing**: test emergent properties (speed, reliability) under realistic load profiles and deliberately overload the system (**stress testing**) to inspect failure behavior.\n\n**User / Customer Testing** (essential because the user's real working environment cannot be fully replicated in-house):\n- **Alpha testing**: selected users test early releases *at the developer's site* alongside the team.\n- **Beta testing**: a release is distributed to a larger group of users in *many diverse real-world settings*.\n- **Acceptance testing**: primarily for **custom systems**; customers test in their own environment to accept or reject delivery (stages: define criteria → plan → derive tests → run → negotiate results).\n- In **Agile**, the user is embedded in the team and acceptance tests are automated, removing a separate acceptance phase (drawback: hard to find a \"typical\" user and limited for interactive UIs).",
+          "examplesMarkdown": "**Stage Comparison Table:**\n| Stage | Who Tests | When | Primary Goal |\n|---|---|---|---|\n| **Development** (Unit/Component/System) | Development team | During coding & integration | Find bugs (**defect testing**) |\n| **Release** | Separate QA/testing team | Complete version before release | Confirm requirements & dependability (**validation**) |\n| **User** (Alpha/Beta/Acceptance) | Real users / customers | Near/at deployment | Validate in real working environment |\n\n**Mentcare Requirement-Based Test Example:**\n- Patient with *no allergies* → prescribe drug → verify **no** warning.\n- Patient with *two known allergies* → prescribe both drugs → verify **two** warnings appear and overriding requires a recorded reason.",
+          "media": [],
+          "prompt": "A software company releases a nearly finished desktop productivity suite to thousands of external volunteers so they can experiment with it across diverse operating systems and hardware setups and report problems. Which type of testing is this?",
+          "questionType": "mcq",
+          "mcqOptions": [
+            "Alpha testing",
+            "Beta testing",
+            "Unit testing",
+            "Acceptance testing"
+          ],
+          "mcqCorrectIndices": [1],
+          "mcqMultiSelect": false,
+          "acceptedAnswer": "Beta testing",
+          "workedSolutionMarkdown": "**Correct answer: Beta testing.**\n\n- **Beta testing** makes a release available to a larger group of external users across many different real-world environments that the company cannot easily replicate.\n- **Alpha testing** happens *at the developer's site* with users working closely with the dev team.\n- **Acceptance testing** is primarily for *custom* systems where a specific customer decides whether to formally accept delivery.\n- **Unit testing** tests individual methods/classes in isolation."
+        }
+      ]
+    },
+    {
+      "slug": "2me3-ch6-evolution-legacy-maintenance",
+      "title": "Software Evolution, Maintenance Types, Refactoring vs. Reengineering & Legacy Systems",
+      "slideRange": "Week 12-3 Slides 17–37; Week 13-1 Slides 5–36",
+      "microconcepts": [
+        {
+          "slug": "2me3-ch6-evolution-servicing-maintenance",
+          "title": "Evolution Lifecycle, Maintenance Types & Maintainability Metrics",
+          "explanationMarkdown": "Software change is inevitable due to new requirements, business shifts, bugs, new hardware/OS platforms, and performance improvements. **60%–90%** of total software costs are typically spent on **evolution**.\n\n**Lifecycle phases after initial release:**\n- **Evolution**: system is in active use and continuously adapted as new requirements are implemented.\n- **Servicing**: system remains useful, but only small essential changes (e.g., bug fixes) are made; **no new functionality** is added.\n- **Retirement / Phase-out**: software may still be used, but **no further changes** are made.\n\n**Agile & Handover Problem**: Agile transitions smoothly into evolution via automated regression tests and refactoring. Problems arise at **handover** when an agile dev team hands off to a plan-driven maintenance team (expects detailed docs), or vice versa (lacks automated tests and refactored code).\n\n**Three Types of Software Maintenance** (custom software, usually post-delivery):\n1. **Corrective (Fault repairs)**: fixing bugs, vulnerabilities, coding/design/requirement errors.\n2. **Adaptive (Environmental adaptation)**: adapting to new hardware, OS, or supporting software.\n3. **Perfective (Functionality addition — ~57%)**: adding new features or supporting new business requirements; accounts for the **largest share** of maintenance effort.\n\n**Process metrics** that warn of declining maintainability (if increasing): corrective maintenance requests, average time to implement a change, number of outstanding change requests, and average time for impact analysis.",
+          "examplesMarkdown": "**Classifying Real Changes in a Java Web App:**\n- Fixing an off-by-one error that crashes checkout when cart is empty → **Corrective maintenance**.\n- Migrating from Java 17 / Linux x86 to Java 21 / ARM64 cloud containers → **Adaptive maintenance**.\n- Adding one-click Apple Pay checkout and loyalty-point rewards → **Perfective maintenance (~57%)**.\n\n**Maintainability Warning Check:**\nIf *average impact-analysis time* and *open change requests* steadily climb each release, the codebase structure is degrading and refactoring/reengineering should be considered.",
+          "media": [
+            {
+              "src": "/media/2me3/ch6/w12-slide-19-evolution-and-servicing.png",
+              "alt": "Software lifecycle diagram progressing from Initial Development through Evolution, Servicing, and Phase-out",
+              "caption": "Evolution, servicing, and phase-out stages (Week 12-3, Slide 19): new features stop once software enters servicing."
+            }
+          ],
+          "prompt": "Name the three types of software maintenance, briefly define each, and identify which type accounts for approximately 57% of maintenance activities.",
+          "questionType": "short_answer",
+          "mcqOptions": [],
+          "mcqCorrectIndices": [],
+          "mcqMultiSelect": false,
+          "acceptedAnswer": "The three types are: (1) Corrective maintenance (fault repairs: fixing bugs, vulnerabilities, coding/design/requirement errors), (2) Adaptive maintenance (environmental adaptation: modifying software for new hardware, OS, or supporting software), and (3) Perfective maintenance (functionality addition: adding new features and supporting new requirements), which accounts for the largest share at approximately 57%.",
+          "workedSolutionMarkdown": "1. **Corrective maintenance (fault repairs)**: fixing bugs, security vulnerabilities, and coding/design/requirement errors.\n2. **Adaptive maintenance (environmental adaptation)**: adapting software to new platforms, hardware, operating systems, or supporting software.\n3. **Perfective maintenance (functionality addition — ~57%)**: adding new features and adapting to new business or organizational requirements. This is the **largest share** of maintenance work."
+        },
+        {
+          "slug": "2me3-ch6-legacy-systems-assessment",
+          "title": "Legacy Systems & the 4-Quadrant Assessment Matrix",
+          "explanationMarkdown": "**Legacy systems** are older software systems still in operational use that rely on outdated technologies (languages, hardware, libraries, or support software). They encompass not just code, but also hardware, support software, inconsistent/duplicated **application data**, **business processes**, and **business policies/rules**.\n\n**Why replacement is risky:** incomplete specifications, tight coupling to business processes, undocumented business rules embedded in code, and risk of the new system being late or over budget.\n\n**Why changes are costly:** inconsistent programming style, obsolete languages with scarce skilled staff, poor documentation, degraded structure, opaque optimizations, and data errors/duplication.\n\n**Legacy System Assessment Framework** combines **Business Value** (usage, processes supported, dependability, outputs) with **Technical Quality** (**Environment assessment**: supplier stability, failure rate, age, support/license cost, interoperability; and **Application assessment**: understandability, docs, data consistency, performance, language, config management, regression tests, staff skills):\n\n| Quality \\ Business Value | Low Business Value | High Business Value |\n|---|---|---|\n| **Low Quality** | **Scrap** the system | **Re-engineer** (or **replace** if suitable option exists) |\n| **High Quality** | **Continue normal maintenance** (or replace with COTS / scrap if costly change needed) | **Continue normal maintenance** |",
+          "examplesMarkdown": "**Example Legacy Assessment (Hospital Payroll System):**\n- **Business Value**: *High* — every employee depends on biweekly payroll outputs, though UI is clunky.\n- **Environment Quality**: *Low* — vendor discontinued support; server parts are obsolete.\n- **Application Quality**: *Low* — undocumented COBOL/old Java monolith, no automated JUnit tests, duplicated records.\n- **Decision**: **Low quality + High business value → Re-engineer or replace** the system (cannot simply scrap it, and continuing normal maintenance is unsustainable).",
+          "media": [
+            {
+              "src": "/media/2me3/ch6/w12-slide-32-legacy-system-categories.png",
+              "alt": "Legacy system assessment matrix plotting System Quality against Business Value across four management strategies",
+              "caption": "Legacy system categories (Week 12-3, Slide 32): choose between scrapping, maintaining, re-engineering, or replacing based on quality and business value."
+            }
+          ],
+          "prompt": "According to the legacy system assessment framework, what is the recommended strategy for a system that has LOW technical quality but HIGH business value?",
+          "questionType": "mcq",
+          "mcqOptions": [
+            "Scrap the system completely",
+            "Continue normal maintenance indefinitely",
+            "Re-engineer or replace the system",
+            "Phase it out immediately with no further changes"
+          ],
+          "mcqCorrectIndices": [2],
+          "mcqMultiSelect": false,
+          "acceptedAnswer": "Re-engineer or replace the system",
+          "workedSolutionMarkdown": "**Correct answer: Re-engineer or replace the system.**\n\n- Because **business value is high**, the organization depends on the system's outputs and cannot simply scrap or ignore it.\n- Because **technical quality is low**, ongoing maintenance is expensive and risky.\n- Therefore, the right strategy is to **re-engineer** the system to restore maintainability, or **replace** it if a suitable replacement is available."
+        },
+        {
+          "slug": "2me3-ch6-refactoring-vs-reengineering",
+          "title": "Software Reengineering, Refactoring & Code Bad Smells",
+          "explanationMarkdown": "**Software Reengineering** restructures or rewrites part or all of a legacy system **without changing its external functionality** to improve structure and understandability. It typically happens *after* maintenance costs have already risen, uses automated tools, and carries **lower risk and cost** than building from scratch (e.g., `$12M` to reengineer vs. `$50M` to rewrite).\n\n**Five Reengineering Process Activities:**\n1. **Source code translation** (convert code to a newer language)\n2. **Reverse engineering** (analyze code to recover design/understanding)\n3. **Program structure improvement** (restructure automatically for clarity)\n4. **Program modularization** (group related parts, remove redundancy)\n5. **Data reengineering** (clean up and restructure system data)\n\n**Refactoring** is *continuous* **preventative maintenance** performed *throughout* development and evolution (often with IDE support) to slow code degradation **without adding functionality**.\n- **Primary difference**: **Refactoring** is continuous preventive maintenance; **reengineering** is a larger effort performed *after* a legacy system's maintenance costs have increased.\n\n**Common Code Bad Smells:**\n- **Duplicate code** → extract into a single reusable method.\n- **Long methods** → split with **Extract Method**.\n- **Switch (case) statements** → **Replace Conditional with Polymorphism** in OOP.\n- **Data clumping** → encapsulate recurring fields into a dedicated object.\n- **Speculative generality** → remove unused \"just in case\" abstractions.",
+          "examplesMarkdown": "**Java Refactoring 1 — Extract Method (fixing Long Method / Duplicate Code):**\n```java\n// Before: repeated formatting logic inside a long method\nvoid printInvoice(String customer, double total) {\n    System.out.println(\"=== INVOICE ===\");\n    System.out.println(\"Customer: \" + customer);\n    System.out.printf(\"Amount due: $%.2f%n\", total);\n}\n\n// After: extracted cohesive helper method\nvoid printInvoice(String customer, double total) {\n    printHeader(\"INVOICE\");\n    System.out.println(\"Customer: \" + customer);\n    System.out.printf(\"Amount due: $%.2f%n\", total);\n}\n\nprivate void printHeader(String title) {\n    System.out.println(\"=== \" + title + \" ===\");\n}\n```\n\n**Java Refactoring 2 — Replace Conditional with Polymorphism (fixing Switch smell):**\n```java\n// Before: switch on type code\ndouble shippingFee(String tier, double weight) {\n    return switch (tier) {\n        case \"STANDARD\" -> 5.0 + weight * 0.5;\n        case \"EXPRESS\"  -> 15.0 + weight * 1.2;\n        default -> throw new IllegalArgumentException(\"Unknown tier\");\n    };\n}\n\n// After: polymorphic strategy/subclass\ninterface ShippingTier { double fee(double weight); }\nclass StandardTier implements ShippingTier {\n    public double fee(double weight) { return 5.0 + weight * 0.5; }\n}\nclass ExpressTier implements ShippingTier {\n    public double fee(double weight) { return 15.0 + weight * 1.2; }\n}\n```",
+          "media": [
+            {
+              "src": "/media/2me3/ch6/w13-slide-29-reengineering-process.png",
+              "alt": "Reengineering process diagram connecting original program, reverse engineering, structure improvement, modularization, source code translation, and data reengineering",
+              "caption": "Reengineering process activities (Week 13-1, Slide 29): improves legacy maintainability without changing external functionality."
+            }
+          ],
+          "prompt": "What is the primary difference between refactoring and reengineering? Also name two code bad smells and describe how each can be refactored in Java.",
+          "questionType": "short_answer",
+          "mcqOptions": [],
+          "mcqCorrectIndices": [],
+          "mcqMultiSelect": false,
+          "acceptedAnswer": "Neither changes external functionality, but refactoring is continuous preventive maintenance performed throughout development and evolution to prevent code degradation, whereas reengineering takes place after a system has aged and maintenance costs have increased (often using automated tools across a legacy system). Examples of bad smells include long methods or duplicate code (refactor with Extract Method), switch statements (replace conditional with polymorphism), data clumping (encapsulate fields into a class), and speculative generality (remove unused abstractions).",
+          "workedSolutionMarkdown": "**Primary difference:**\n- **Refactoring** is **continuous preventive maintenance** carried out throughout development and evolution to slow code degradation (without changing behavior).\n- **Reengineering** happens **after** a system has been maintained for some time and maintenance costs have increased, often relying on automated tools to restructure/rewrite a legacy system.\n\n**Bad smells & Java refactorings (any two):**\n- **Long methods / Duplicate code** → **Extract Method** (pull repeated/cohesive block into a helper method).\n- **Switch / case statements** → **Replace Conditional with Polymorphism** (interface/abstract class + concrete subclasses).\n- **Data clumping** → introduce a parameter/value object encapsulating the recurring fields.\n- **Speculative generality** → delete unused \"just in case\" classes/parameters."
+        }
+      ]
+    }
+  ]
+}

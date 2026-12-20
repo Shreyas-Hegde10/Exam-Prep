@@ -12,6 +12,8 @@ import {
   vector,
 } from "drizzle-orm/pg-core";
 
+export type QuestionType = "short_answer" | "mcq";
+
 export const EMBEDDING_DIMENSIONS = 3072;
 
 export const courses = pgTable("courses", {
@@ -85,6 +87,14 @@ export const microconcepts = pgTable("microconcepts", {
     dimensions: EMBEDDING_DIMENSIONS,
   }),
   workedSolutionMarkdown: text("worked_solution_markdown").notNull(),
+  questionType: text("question_type", { enum: ["short_answer", "mcq"] })
+    .notNull()
+    .default("short_answer"),
+  mcqOptionsJson: text("mcq_options_json").notNull().default("[]"),
+  mcqCorrectIndicesJson: text("mcq_correct_indices_json")
+    .notNull()
+    .default("[]"),
+  mcqMultiSelect: boolean("mcq_multi_select").notNull().default(false),
 });
 
 export const flashcardProgress = pgTable(
@@ -125,6 +135,14 @@ export const examQuestions = pgTable("exam_questions", {
     dimensions: EMBEDDING_DIMENSIONS,
   }),
   workedSolutionMarkdown: text("worked_solution_markdown").notNull(),
+  questionType: text("question_type", { enum: ["short_answer", "mcq"] })
+    .notNull()
+    .default("short_answer"),
+  mcqOptionsJson: text("mcq_options_json").notNull().default("[]"),
+  mcqCorrectIndicesJson: text("mcq_correct_indices_json")
+    .notNull()
+    .default("[]"),
+  mcqMultiSelect: boolean("mcq_multi_select").notNull().default(false),
 });
 
 export const examAttempts = pgTable(

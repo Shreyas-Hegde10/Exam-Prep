@@ -12,6 +12,7 @@ import {
   Shuffle,
   XCircle,
 } from "lucide-react";
+import { McqOptionList } from "@/components/McqOptionList";
 import { RichContent } from "@/components/RichContent";
 import {
   GradingErrorBanner,
@@ -35,6 +36,7 @@ const markdownHelper = new MarkdownContentHelper();
 
 const EMPTY_ATTEMPT: QuestionAttemptState = {
   answerText: "",
+  selectedOptionIndices: [],
   gradeResult: null,
   isRetrying: false,
 };
@@ -42,6 +44,7 @@ const EMPTY_ATTEMPT: QuestionAttemptState = {
 export default function CumulativeExamWorkspace() {
   const searchParams = useSearchParams();
   const courseSlug = searchParams?.get("course")?.trim() || "2ga3";
+  const is2ga3 = courseSlug === "2ga3";
   const syllabusHref = `/courses/${courseSlug}`;
 
   const [session, setSession] = useState<CumulativeExamController>(
@@ -183,8 +186,33 @@ export default function CumulativeExamWorkspace() {
     [currentQuestion]
   );
 
+  const handleSelectionChange = useCallback(
+    (nextIndices: number[]) => {
+      if (!currentQuestion) {
+        return;
+      }
+      setGradingError(null);
+      setSession((prev) => {
+        const next = prev.clone();
+        const existing = next.attempts.get(currentQuestion.id) ?? EMPTY_ATTEMPT;
+        next.attempts.set(currentQuestion.id, {
+          ...existing,
+          selectedOptionIndices: [...nextIndices],
+        });
+        return next;
+      });
+    },
+    [currentQuestion]
+  );
+
   const handleGradeSubmit = useCallback(async () => {
     if (!currentQuestion || isSubmitting) {
+      return;
+    }
+
+    const isMcq = currentQuestion.questionType === "mcq";
+    if (isMcq && currentAttempt.selectedOptionIndices.length === 0) {
+      setGradingError("Please select at least one option before submitting.");
       return;
     }
 
@@ -192,13 +220,26 @@ export default function CumulativeExamWorkspace() {
     setGradingError(null);
 
     try {
-      const result = await apiClient.gradeCumulativeQuestion({
-        questionId: currentQuestion.id,
-        userAnswer: currentAttempt.answerText,
-      });
+      const result = await apiClient.gradeCumulativeQuestion(
+        isMcq
+          ? {
+              questionId: currentQuestion.id,
+              userAnswer: "",
+              selectedOptionIndices: currentAttempt.selectedOptionIndices,
+            }
+          : {
+              questionId: currentQuestion.id,
+              userAnswer: currentAttempt.answerText,
+            }
+      );
       setSession((prev) => {
         const next = prev.clone();
-        next.recordAttempt(currentQuestion.id, currentAttempt.answerText, result);
+        next.recordAttempt(
+          currentQuestion.id,
+          isMcq ? "" : currentAttempt.answerText,
+          result,
+          isMcq ? currentAttempt.selectedOptionIndices : []
+        );
         return next;
       });
     } catch (err) {
@@ -208,13 +249,22 @@ export default function CumulativeExamWorkspace() {
       }
       setGradingError(
         err instanceof Error
-          ? `${err.message}. Your typed answer has been preserved.`
-          : "Network error while grading. Your typed answer has been preserved."
+          ? isMcq
+            ? `${err.message}. Your selection has been preserved.`
+            : `${err.message}. Your typed answer has been preserved.`
+          : isMcq
+            ? "Network error while grading. Your selection has been preserved."
+            : "Network error while grading. Your typed answer has been preserved."
       );
     } finally {
       setIsSubmitting(false);
     }
-  }, [currentAttempt.answerText, currentQuestion, isSubmitting]);
+  }, [
+    currentAttempt.answerText,
+    currentAttempt.selectedOptionIndices,
+    currentQuestion,
+    isSubmitting,
+  ]);
 
   const handleRetryCurrentQuestion = useCallback(() => {
     if (!currentQuestion) {
@@ -229,13 +279,16 @@ export default function CumulativeExamWorkspace() {
       const next = prev.clone();
       next.attempts.set(currentQuestion.id, {
         ...existing,
+        selectedOptionIndices: [],
         isRetrying: true,
       });
       return next;
     });
-    requestAnimationFrame(() => {
-      textareaRef.current?.focus();
-    });
+    if (currentQuestion.questionType !== "mcq") {
+      requestAnimationFrame(() => {
+        textareaRef.current?.focus();
+      });
+    }
   }, [currentQuestion]);
 
   const handleNavigate = useCallback(
@@ -342,7 +395,11 @@ export default function CumulativeExamWorkspace() {
     return (
       <WorkspaceStateCard
         title="No Exam Questions Available"
-        description="Run the database seed script to populate Chapters 1–5 exam questions."
+        description={
+          is2ga3
+            ? "Run the database seed script to populate Chapters 1–5 exam questions."
+            : "No cumulative exam questions have been seeded for this course yet."
+        }
         secondaryHref={syllabusHref}
       />
     );
@@ -377,7 +434,7 @@ export default function CumulativeExamWorkspace() {
                       : "text-slate-700 hover:text-slate-950",
                   ].join(" ")}
                 >
-                  90-Min Final (10 Qs)
+                  {is2ga3 ? "90-Min Final (10 Qs)" : "Weighted Practice Final"}
                 </button>
                 <button
                   type="button"
@@ -389,7 +446,7 @@ export default function CumulativeExamWorkspace() {
                       : "text-slate-700 hover:text-slate-950",
                   ].join(" ")}
                 >
-                  Full Ch 1–5 (25 Qs)
+                  {is2ga3 ? "Full Ch 1–5 (25 Qs)" : "Full Question Bank"}
                 </button>
               </div>
 
@@ -410,7 +467,9 @@ export default function CumulativeExamWorkspace() {
           <div className="flex flex-wrap items-baseline justify-between gap-2">
             <div>
               <h1 className="text-lg font-semibold tracking-tight text-slate-950 sm:text-xl">
-                Cumulative Final Exam (Chapters 1–5)
+                {is2ga3
+                  ? "Cumulative Final Exam (Chapters 1–5)"
+                  : "Cumulative Practice Final"}
                 {isMissedOnlyPass && (
                   <span className="ml-2 rounded-md border border-amber-200 bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-900">
                     Missed Questions Review
@@ -452,8 +511,8 @@ export default function CumulativeExamWorkspace() {
                   {stats.scorePercent}%)
                 </h2>
                 <p className="mt-1 text-sm text-slate-600">
-                  {stats.gradedCount} of {stats.total} questions graded across
-                  Chapters 1–5.
+                  {stats.gradedCount} of {stats.total} questions graded
+                  {is2ga3 ? " across Chapters 1–5." : " across all chapters."}
                 </p>
               </div>
               <div className="flex flex-wrap gap-2">
@@ -576,29 +635,49 @@ export default function CumulativeExamWorkspace() {
                   />
                 </div>
 
-                <div>
-                  <label
-                    htmlFor="cumulative-exam-answer"
-                    className="block text-sm font-medium text-slate-800"
-                  >
-                    Your Answer
-                  </label>
-                  <textarea
-                    ref={textareaRef}
-                    id="cumulative-exam-answer"
-                    rows={6}
-                    value={currentAttempt.answerText}
-                    onChange={(event) => handleAnswerChange(event.target.value)}
-                    readOnly={isLockedAfterGrade}
-                    placeholder="Write your complete answer covering each sub-part..."
-                    className={[
-                      "mt-2 w-full rounded-lg border px-3.5 py-2.5 text-sm leading-relaxed text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-slate-900",
-                      isLockedAfterGrade
-                        ? "border-slate-200 bg-slate-50 text-slate-700"
-                        : "border-slate-300 bg-white",
-                    ].join(" ")}
-                  />
-                </div>
+                {currentQuestion.questionType === "mcq" ? (
+                  <div>
+                    <p className="mb-2 block text-sm font-medium text-slate-800">
+                      Your Answer
+                    </p>
+                    <McqOptionList
+                      options={currentQuestion.mcqOptions}
+                      multiSelect={currentQuestion.mcqMultiSelect}
+                      selectedIndices={currentAttempt.selectedOptionIndices}
+                      onChange={handleSelectionChange}
+                      disabled={isSubmitting || isLockedAfterGrade}
+                      correctIndices={
+                        isLockedAfterGrade
+                          ? currentAttempt.gradeResult?.correctOptionIndices
+                          : undefined
+                      }
+                    />
+                  </div>
+                ) : (
+                  <div>
+                    <label
+                      htmlFor="cumulative-exam-answer"
+                      className="block text-sm font-medium text-slate-800"
+                    >
+                      Your Answer
+                    </label>
+                    <textarea
+                      ref={textareaRef}
+                      id="cumulative-exam-answer"
+                      rows={6}
+                      value={currentAttempt.answerText}
+                      onChange={(event) => handleAnswerChange(event.target.value)}
+                      readOnly={isLockedAfterGrade}
+                      placeholder="Write your complete answer covering each sub-part..."
+                      className={[
+                        "mt-2 w-full rounded-lg border px-3.5 py-2.5 text-sm leading-relaxed text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-slate-900",
+                        isLockedAfterGrade
+                          ? "border-slate-200 bg-slate-50 text-slate-700"
+                          : "border-slate-300 bg-white",
+                      ].join(" ")}
+                    />
+                  </div>
+                )}
 
                 {gradingError && (
                   <GradingErrorBanner
@@ -649,28 +728,37 @@ export default function CumulativeExamWorkspace() {
                                 : "text-amber-950",
                             ].join(" ")}
                           >
-                            {currentAttempt.gradeResult.isCorrect
-                              ? "Correct"
-                              : "Incorrect"}
+                            {currentQuestion.questionType === "mcq"
+                              ? currentAttempt.gradeResult.isCorrect
+                                ? "Correct — Multiple Choice"
+                                : "Incorrect — Multiple Choice"
+                              : currentAttempt.gradeResult.isCorrect
+                                ? "Correct"
+                                : "Incorrect"}
                           </p>
-                          <p
-                            className={[
-                              "mt-0.5 font-mono text-xs tabular-nums",
-                              currentAttempt.gradeResult.isCorrect
-                                ? "text-emerald-900"
-                                : "text-amber-900",
-                            ].join(" ")}
-                          >
-                            Similarity:{" "}
-                            {currentAttempt.gradeResult.score.toFixed(2)} (
-                            {Math.round(currentAttempt.gradeResult.score * 100)}
-                            %) &middot; Threshold:{" "}
-                            {currentAttempt.gradeResult.threshold.toFixed(2)} (
-                            {Math.round(
-                              currentAttempt.gradeResult.threshold * 100
-                            )}
-                            %)
-                          </p>
+                          {currentQuestion.questionType !== "mcq" && (
+                            <p
+                              className={[
+                                "mt-0.5 font-mono text-xs tabular-nums",
+                                currentAttempt.gradeResult.isCorrect
+                                  ? "text-emerald-900"
+                                  : "text-amber-900",
+                              ].join(" ")}
+                            >
+                              Similarity:{" "}
+                              {currentAttempt.gradeResult.score.toFixed(2)} (
+                              {Math.round(
+                                currentAttempt.gradeResult.score * 100
+                              )}
+                              %) &middot; Threshold:{" "}
+                              {currentAttempt.gradeResult.threshold.toFixed(2)}{" "}
+                              (
+                              {Math.round(
+                                currentAttempt.gradeResult.threshold * 100
+                              )}
+                              %)
+                            </p>
+                          )}
                         </div>
                       </div>
 

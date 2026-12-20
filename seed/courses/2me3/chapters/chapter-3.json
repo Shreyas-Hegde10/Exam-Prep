@@ -1,0 +1,260 @@
+{
+  "chapterNumber": 3,
+  "title": "UML Modeling, Software Processes & Agile",
+  "concepts": [
+    {
+      "slug": "2me3-ch3-uml-modeling",
+      "title": "System Modeling & UML Diagrams (Class, Use-Case, Sequence, State)",
+      "slideRange": "Weeks 4-3, 5-1, 5-2",
+      "microconcepts": [
+        {
+          "slug": "2me3-ch3-system-perspectives-context",
+          "title": "System Modeling Perspectives & Context Models",
+          "explanationMarkdown": "**System modeling** is the process of developing **abstract graphical models** of a system, where each model presents a different view or perspective. In software engineering we standardize these diagrams using the **Unified Modeling Language (UML)**, created at Rational Software in 1995.\n\n**Why use UML?**\n- **Quick sketch** of structure or functionality to formulate design questions early.\n- **Supports OOP** by focusing on classes, objects, and interactions before writing code.\n- **Improves communication** across teams without distracting stakeholders with source-code syntax.\n- **Documents existing software** as a baseline for discussing strengths and weaknesses.\n\n**The Four System Perspectives:**\n| Perspective | What It Models | Typical UML Diagrams |\n| :--- | :--- | :--- |\n| **External (Context)** | System boundaries and connections to external systems/actors (does *not* show relationship types). | Context model (paired with Activity diagrams for business processes) |\n| **Interaction** | Interactions between the system and external agents, and between internal components. | **Use Case diagram**, **Sequence diagram** |\n| **Structural** | Static organization of system components and data structures. | **Class diagram** |\n| **Behavioral** | Dynamic behavior of the system responding to data or events. | **Activity diagram** (data-driven), **State diagram** (event-driven) |",
+          "examplesMarkdown": "**Smart Doorbell Example (Week 4-3 Slide 33):**\nSuppose your team models a smart doorbell that detects motion, records video, sends phone alerts, supports two-way visitor audio, and connects to home WiFi and cloud storage.\n- **Context Model:** Defines the system boundary (inside: doorbell software; outside: homeowner's phone, WiFi router, cloud storage service).\n- **Use Case Diagram:** Shows external actors (Homeowner, Visitor) and discrete tasks (*Receive Alert*, *Talk to Visitor*, *View Recording*).\n- **Sequence Diagram:** Shows message order over time when motion is detected (Sensor -> Controller -> CloudStorage -> NotificationService -> Phone).\n- **Class Diagram:** Shows static OOP classes (`DoorbellController`, `MotionSensor`, `VideoClip`, `CloudClient`).\n- **State Diagram:** Shows event-driven states (`Idle` -> `Recording` -> `Alerting` -> `TwoWayAudio`).",
+          "media": [],
+          "prompt": "A developer wants to model how a system is positioned within its environment—specifically deciding what falls inside versus outside the system boundary and which external systems it depends on—without showing relationship types. Which modeling perspective are they using?",
+          "questionType": "mcq",
+          "mcqOptions": [
+            "External (Context) perspective",
+            "Structural perspective",
+            "Behavioral perspective",
+            "Interaction perspective"
+          ],
+          "mcqCorrectIndices": [0],
+          "mcqMultiSelect": false,
+          "acceptedAnswer": "External (Context) perspective",
+          "workedSolutionMarkdown": "### Correct Answer\n**External (Context) perspective**\n\n### Explanation\n- **External (Context) models** decide the **system boundary** (what is and is not part of the system) and show dependencies on external systems without specifying relationship types.\n- **Structural** models show internal static organization (e.g., class diagrams).\n- **Behavioral** models show dynamic responses to data or events (activity and state diagrams).\n- **Interaction** models show interactions between actors/system or between components (use case and sequence diagrams)."
+        },
+        {
+          "slug": "2me3-ch3-class-diagrams-visibility-java",
+          "title": "UML Class Diagrams, Visibility & Java Class Mapping",
+          "explanationMarkdown": "A **UML Class Diagram** is a **static structural model** showing the classes in an object-oriented system, their attributes (fields), their operations (methods), and their relationships.\n\nEach class box has **three compartments**:\n1. **Class Name** (top)\n2. **Attributes:** `<visibility> <name>: <Type> [= defaultValue]`\n3. **Methods:** `<visibility> <name>(<param>: <Type>): <ReturnType>`\n\n**Visibility Symbols (Java Mapping):**\n| UML Symbol | Java Modifier | Access Scope |\n| :---: | :--- | :--- |\n| `+` | `public` | Accessible from anywhere outside the class |\n| `-` | `private` | Accessible only within the defining class |\n| `#` | `protected` | Accessible from the defining class and its subclasses (and same package in Java) |\n| `~` | *(no modifier / package-private)* | Accessible within the enclosing package |\n\n*(Static members such as `public static int employeeCount = 0;` are **underlined** in standard UML class diagrams.)*",
+          "examplesMarkdown": "**Java-to-UML Mapping Example — `Trip` (Week 5-1 Slide 12):**\n```java\npublic class Trip {\n    private String name;\n    private Date startsAt;\n    private Date endsAt;\n    protected int tripId;\n    int internalCode; // package-private\n\n    public static int tripCount = 0;\n\n    public String getName() { return name; }\n    public void setName(String value) { name = value; }\n    public void save() { /* ... */ }\n    public void delete() { /* ... */ }\n}\n```\n\n**Equivalent UML Class Box:**\n```text\n+----------------------------------------+\n|                 Trip                   |\n+----------------------------------------+\n| - name: String                         |\n| - startsAt: Date                       |\n| - endsAt: Date                         |\n| # tripId: int                          |\n| ~ internalCode: int                    |\n| + tripCount: int = 0   (underlined)    |\n+----------------------------------------+\n| + getName(): String                    |\n| + setName(value: String)               |\n| + save()                               |\n| + delete()                             |\n+----------------------------------------+\n```",
+          "media": [],
+          "prompt": "In a UML class diagram, what do the four visibility symbols `+`, `-`, `#`, and `~` represent, and how does each translate to a Java access modifier?",
+          "questionType": "short_answer",
+          "mcqOptions": [],
+          "mcqCorrectIndices": [],
+          "mcqMultiSelect": false,
+          "acceptedAnswer": "Plus (+) means public visibility in Java (accessible from outside the class). Minus (-) means private visibility (accessible only within the defining class). Hash (#) means protected visibility (accessible from the defining class and its subclasses). Tilde (~) means package/default visibility in Java (no modifier keyword, accessible within its enclosing package).",
+          "workedSolutionMarkdown": "### Model Answer\n1. **`+` (`public`):** Accessible anywhere outside the class.\n2. **`-` (`private`):** Accessible only within the defining class.\n3. **`#` (`protected`):** Accessible within the defining class and its subclasses (and same package in Java).\n4. **`~` (package-private / default modifier):** No Java keyword; accessible only within the enclosing package."
+        },
+        {
+          "slug": "2me3-ch3-class-relationships-java-mapping",
+          "title": "Java-to-UML Relationships: Inheritance, Realization, Association, Aggregation, Composition & Dependency",
+          "explanationMarkdown": "UML class diagrams distinguish **six core relationships** by line style, arrowhead, and diamond fill:\n\n| Relationship | Meaning | UML Notation | Java Translation |\n| :--- | :--- | :--- | :--- |\n| **Generalization (Inheritance)** | **\"is-a\"** subclass hierarchy | Solid line + **hollow triangle** pointing to superclass | `class Manager extends Employee` |\n| **Realization** | Implements an interface contract | **Dashed** line + **hollow triangle** pointing to `<<interface>>` | `class Trip implements AbstractTrip` |\n| **Association** | General **\"has-a\" / \"knows-a\"** link (optional multiplicity `1`, `*`, `0..1`) | Solid line (or directed arrow) | Field reference: `private Currency currency;` or `private Expense[] expenses;` |\n| **Aggregation** | Weak **whole–part**; parts **can exist independently** | Solid line + **hollow diamond** at whole end | Passed in externally (not created/destroyed solely by whole) |\n| **Composition** | Strong **whole–part**; lifetimes are **bound** (co-exist) | Solid line + **filled/solid diamond** at whole end | Whole instantiates & owns private part exclusively (`new Part()`) |\n| **Dependency** | Temporary **\"uses\"** link (no stored field) | **Dashed** line + **open arrow** pointing to supplier | Method parameter or local variable: `public void print(Printer p)` |",
+          "examplesMarkdown": "**Complete Java-to-UML Relationship Cheat Sheet:**\n```java\n// 1. REALIZATION (dashed line + hollow triangle -> AbstractTrip)\npublic interface AbstractTrip {\n    void save();\n    void delete();\n}\n\npublic class Trip implements AbstractTrip {\n    // 2. ASSOCIATION (solid line, multiplicity 1 -> Currency)\n    private Currency currency;\n\n    // 3. COMPOSITION (solid line + FILLED diamond at Trip)\n    // Itinerary cannot exist without its owning Trip.\n    private final Itinerary itinerary;\n\n    // 4. AGGREGATION (solid line + HOLLOW diamond at Trip)\n    // Traveler objects exist independently outside any single Trip.\n    private List<Traveler> travelers;\n\n    public Trip(List<Traveler> travelers) {\n        this.itinerary = new Itinerary(); // created & owned inside Trip\n        this.travelers = travelers;       // injected from outside\n    }\n\n    // 5. DEPENDENCY (dashed line + open arrow -> PdfExporter)\n    // Used temporarily as a method parameter, NOT stored as a field.\n    public void exportSummary(PdfExporter exporter) {\n        exporter.render(this.itinerary);\n    }\n\n    @Override public void save() { /* ... */ }\n    @Override public void delete() { /* ... */ }\n}\n\n// 6. GENERALIZATION / INHERITANCE (solid line + hollow triangle -> Trip)\npublic class BusinessTrip extends Trip {\n    private String costCenter;\n    public BusinessTrip(List<Traveler> travelers) { super(travelers); }\n}\n```",
+          "media": [],
+          "prompt": "Consider the Java snippet below. Which statements correctly describe the UML class diagram relationships? (Select all that apply.)\n\n```java\npublic class Report extends Document implements Printable {\n    private final Header header = new Header();\n    private List<Reviewer> reviewers;\n\n    public Report(List<Reviewer> reviewers) {\n        this.reviewers = reviewers;\n    }\n\n    public void send(EmailService mail) {\n        mail.dispatch(this);\n    }\n}\n```",
+          "questionType": "mcq",
+          "mcqOptions": [
+            "Report to Document is generalization (solid line with hollow triangle pointing to Document).",
+            "Report to Printable is realization (dashed line with hollow triangle pointing to Printable).",
+            "Report to Header is composition (solid line with filled diamond at the Report end) because Report owns Header's lifetime.",
+            "Report to EmailService is dependency (dashed line with open arrow pointing to EmailService) because EmailService is only a method parameter.",
+            "Report to Reviewer is inheritance (solid line with hollow triangle pointing to Reviewer)."
+          ],
+          "mcqCorrectIndices": [0, 1, 2, 3],
+          "mcqMultiSelect": true,
+          "acceptedAnswer": "Report to Document is generalization (solid line with hollow triangle pointing to Document). Report to Printable is realization (dashed line with hollow triangle pointing to Printable). Report to Header is composition (solid line with filled diamond at the Report end). Report to EmailService is dependency (dashed line with open arrow pointing to EmailService).",
+          "workedSolutionMarkdown": "### Correct Answers\n- `Report` → `Document`: **Generalization** (`extends`) — solid line with hollow triangle at `Document`.\n- `Report` → `Printable`: **Realization** (`implements`) — dashed line with hollow triangle at `Printable`.\n- `Report` → `Header`: **Composition** (`new Header()` owned exclusively as a `private final` field) — solid line with filled diamond at `Report`.\n- `Report` → `EmailService`: **Dependency** (method parameter, not stored as a field) — dashed line with open arrow at `EmailService`.\n\n### Why the last option is incorrect\n`List<Reviewer>` passed into the constructor is **aggregation** (solid line with a hollow diamond at `Report`), because `Reviewer` objects exist independently of the `Report`. It is **not** inheritance."
+        },
+        {
+          "slug": "2me3-ch3-use-case-and-sequence-diagrams",
+          "title": "Interaction Models: Use Case & Sequence Diagrams",
+          "explanationMarkdown": "Interaction modeling uses two complementary UML diagrams at different levels of detail:\n\n1. **Use Case Diagrams** (high-level overview):\n   - Model interactions between a system and **external actors** (human users or external systems).\n   - **Primary actors** (initiators) are drawn on the **left**; **secondary actors** (e.g., external cloud/database systems) on the **right**.\n   - Each **oval** inside the **system boundary** box represents a discrete task.\n   - Because diagrams are brief, they are paired with a **detailed description table** (Actors, Description, Data, Stimulus, Response, Comments).\n\n2. **Sequence Diagrams** (detailed time-ordered scenario):\n   - Show step-by-step interactions between objects (`object: Class`) over vertical **lifelines**.\n   - **Message arrows:**\n     - Synchronous method call: **solid line, filled arrowhead**.\n     - Asynchronous call (`<<async>>`): **solid line, open stick arrowhead**.\n     - Create object (`<<create>>`): **dashed line, open stick arrowhead**.\n     - Return message (optional): **dashed line, filled arrowhead**.\n     - Object destruction (`<<destroy>>`): marked with **`X`** at the bottom of the lifeline.\n   - Conditional branches (`if`/`else`) are enclosed in an **`alt` combined fragment** with guard conditions like `[sendInfo]` and `[else]`.",
+          "examplesMarkdown": "**Mapping Java `if-else` to a Sequence Diagram `alt` Frame (Week 5-2 Slide 20):**\n```java\nif (em.salary > 50000) {\n    finance.audit(em);\n} else {\n    em.addBonus();\n}\n```\nIn UML, enclose both interactions inside a labeled `alt` box separated by a horizontal dashed line: top compartment guarded by `[salary > 50000]` sends `audit(em: Employee)` to `finance`; bottom compartment guarded by `[else]` sends `addBonus()` to `employee`.\n\n**Transfer Data Case Study:** Notice in the two slides below how the single *Transfer data* oval in the Use Case diagram expands into a full Sequence diagram with an `alt` fragment switching between `[sendInfo]` and `[sendSummary]`.",
+          "media": [
+            {
+              "src": "/media/2me3/ch3/w04-slide-15-use-case-modeling.png",
+              "alt": "Use case diagram for Mentcare Transfer data with Medical receptionist and Patient record system actors plus detailed specification table",
+              "caption": "Week 4-3 Slide 15: Use Case modeling overview paired with its detailed structured description table."
+            },
+            {
+              "src": "/media/2me3/ch3/w04-slide-19-sequence-diagram-transfer-data.png",
+              "alt": "Sequence diagram for Transfer Data showing lifelines for Medical Receptionist, PatientInfo, Mentcare-DB, Authorization, PRS, and an alt frame for sendInfo vs sendSummary",
+              "caption": "Week 4-3 Slide 19: Sequence diagram detailing the Transfer data use case with lifelines and an alt fragment."
+            }
+          ],
+          "prompt": "How do Use Case diagrams and Sequence diagrams differ in their purpose and level of detail? In your answer, identify at least two specific UML notation elements belonging to each diagram type.",
+          "questionType": "short_answer",
+          "mcqOptions": [],
+          "mcqCorrectIndices": [],
+          "mcqMultiSelect": false,
+          "acceptedAnswer": "Use Case diagrams provide a high-level overview of interactions between a system and external actors (humans or external systems) during requirements elicitation, using stick figures for actors (primary on left, secondary on right), ovals for discrete tasks/use cases, and a system boundary box. Sequence diagrams zoom into one specific scenario to show step-by-step message exchanges between internal objects and actors over time, using vertical lifelines, object: Class headers, message arrows (solid filled for sync, solid open for async, dashed open for create, dashed filled for return), an X for destruction, and alt frames for if-else branching.",
+          "workedSolutionMarkdown": "### Model Answer\n- **Use Case Diagrams (High-Level External View):**\n  - Show *what* discrete tasks the system supports for external users or systems (requirements elicitation).\n  - Key notation: **stick figures** (primary actors on the left, secondary/external systems on the right), **ovals** (individual use cases), and a **system boundary rectangle**.\n- **Sequence Diagrams (Detailed Time-Ordered View):**\n  - Show *how* objects interact step-by-step for one specific scenario over time.\n  - Key notation: **lifelines** under `object: Class` boxes, **message arrows** (solid/filled = synchronous call, solid/open = async, dashed/open = `<<create>>`, dashed/filled = return), **`X`** (`<<destroy>>`), and **`alt` frames** for conditional `if-else` logic."
+        },
+        {
+          "slug": "2me3-ch3-activity-and-statechart-diagrams",
+          "title": "Behavioral Models: Activity Diagrams vs. Statechart Diagrams",
+          "explanationMarkdown": "Behavioral models describe the **dynamic behavior** of a system as it executes in response to two types of stimuli:\n\n1. **Data-Driven Modeling — UML Activity Diagrams:**\n   - Describe **workflows, business processes, or data-processing steps** (sequence of actions turning input data into output).\n   - Core elements:\n     - **Start node** (filled black circle) and **Final node** (bullseye circle).\n     - **Decision node** (diamond splitting flow with guards `[condition]` / `[else]`) and **Merge node** (rejoining branches).\n     - **Fork node** (thick bar splitting into parallel actions) and **Join node** (thick bar waiting for parallel actions to finish).\n\n2. **Event-Driven Modeling — UML Statechart Diagrams:**\n   - Show how an object or real-time system with a **finite number of states** reacts to **internal or external events**.\n   - Core elements:\n     - **States** (rounded rectangles, e.g., `Waiting`, `Operation`, with optional `do:` / `exit:` actions).\n     - **Transitions** (arcs/arrows moving from one state to another).\n     - **Events & Guards** (labels on arcs describing the trigger, plus optional `[guard condition]`).",
+          "examplesMarkdown": "**Choosing Activity vs. Statechart (Week 5-2 Slide 39):**\n- **Activity diagram example:** *\"User creates a trip by entering a name; the system checks if the name is taken, then either prompts for a new name or proceeds to fill in details, saves to local DB and uploads to server in parallel.\"* -> **Workflow with decision + fork/join** = **Activity diagram**.\n- **Statechart example:** *Microwave oven* responding to buttons (`Half power`, `Full power`, `Timer`, `Start`, `Cancel`) and sensor events (`Door open`, `Door closed`) across finite states (`Waiting`, `Set time`, `Disabled`, `Enabled`, `Operation`).",
+          "media": [
+            {
+              "src": "/media/2me3/ch3/w04-slide-31-statechart-microwave-oven.png",
+              "alt": "Statechart diagram of a microwave oven with states Waiting, Full power, Half power, Set time, Disabled, Enabled, Operation and transitions like Timer, Door open, Door closed, Start, Cancel",
+              "caption": "Week 4-3 Slide 31: Event-driven Statechart diagram of a microwave oven showing finite states, do/exit actions, and stimulus-driven transitions."
+            }
+          ],
+          "prompt": "You are designing a trip-planning app where a user enters a trip name, the system checks whether that name is already taken, then either prompts the user to enter a different name OR lets them fill in trip details and save to the local database and cloud server in parallel. Which UML diagram is BEST suited to model this workflow?",
+          "questionType": "mcq",
+          "mcqOptions": [
+            "Activity diagram",
+            "Class diagram",
+            "Use case diagram",
+            "Statechart diagram"
+          ],
+          "mcqCorrectIndices": [0],
+          "mcqMultiSelect": false,
+          "acceptedAnswer": "Activity diagram",
+          "workedSolutionMarkdown": "### Correct Answer\n**Activity diagram**\n\n### Explanation\n- This scenario describes a **step-by-step workflow** with conditional branching (**decision node**: name taken vs. not taken) and parallel tasks (**fork node**: save to local DB and upload to server simultaneously).\n- **Statechart diagrams** are better suited for tracking the *lifecycle states* of a single object or device reacting to events (such as a microwave oven's `Waiting` / `Enabled` / `Operation` states).\n- **Class diagrams** capture static structure; **Use Case diagrams** capture high-level actor-to-task interactions."
+        }
+      ]
+    },
+    {
+      "slug": "2me3-ch3-software-processes",
+      "title": "Software Process Models & Core Activities",
+      "slideRange": "Weeks 5-3, 7-1",
+      "microconcepts": [
+        {
+          "slug": "2me3-ch3-waterfall-model",
+          "title": "The Waterfall Model (Traditional & Iterative)",
+          "explanationMarkdown": "A **software process** is a structured set of activities that leads to the production of a software system. The **Waterfall model** is a classic **plan-driven** process where all activities are planned in advance and progress is measured against the plan.\n\n**Five Distinct Phases:**\n1. **Requirements analysis and definition**\n2. **System and software design**\n3. **Implementation and unit testing**\n4. **Integration and system testing**\n5. **Operation and maintenance**\n\n- **Traditional Waterfall:** Strictly cascading — a phase must finish and be signed off before the next phase starts.\n- **Iterative Waterfall:** Adds **feedback arrows** so improvements and changes can flow back to earlier stages instead of waiting until the end of the project.\n\n**Where Waterfall Fits Best:**\n- **Embedded systems** (dealing with inflexible hardware)\n- **Critical systems** (safety and security require rigorous verification at each gate)\n- **Large systems** (multiple subsystems built by different teams/partners across sites)\n\n**Key Problems:** Inflexible partitioning into distinct stages, and high cost/difficulty accommodating requirement changes once underway.",
+          "examplesMarkdown": "**Lecture Exam Check (Week 5-3 Slide 16):**\n- *Fits Waterfall:* Developing a **medical device system** or designing **aircraft control software** (safety-critical, stable specs, hardware constraints).\n- *Does NOT fit Waterfall:* Building a **campus social networking app** or **prototyping a new video game** (rapidly evolving requirements, user-feedback driven).",
+          "media": [
+            {
+              "src": "/media/2me3/ch3/w05-slide-14-iterative-waterfall-model.png",
+              "alt": "Iterative Waterfall Model showing five cascading rounded stages with feedback arrows returning from Operation and maintenance to every earlier stage",
+              "caption": "Week 5-3 Slide 14: Iterative Waterfall Model allows feedback and changes to earlier stages instead of waiting until project completion."
+            }
+          ],
+          "prompt": "Which of the following scenarios are BEST suited for the Waterfall model? (Select all that apply.)",
+          "questionType": "mcq",
+          "mcqOptions": [
+            "Developing a safety-critical medical device system",
+            "Building a campus social networking app with evolving features",
+            "Designing aircraft flight-control software",
+            "Rapidly prototyping a new indie video game"
+          ],
+          "mcqCorrectIndices": [0, 2],
+          "mcqMultiSelect": true,
+          "acceptedAnswer": "Developing a safety-critical medical device system and designing aircraft flight-control software",
+          "workedSolutionMarkdown": "### Correct Answers\n- **Developing a safety-critical medical device system**\n- **Designing aircraft flight-control software**\n\n### Explanation\nWaterfall works best for **critical systems** (safety/security verification at every stage), **embedded systems** (fixed hardware constraints), and **large multi-team systems** with stable requirements. A campus social app and a video game prototype have rapidly changing requirements and benefit far more from **incremental/agile** approaches."
+        },
+        {
+          "slug": "2me3-ch3-incremental-and-reuse-models",
+          "title": "Incremental Development & Reuse-Oriented (Integration & Configuration) Models",
+          "explanationMarkdown": "Beyond Waterfall, two other foundational process models address speed, change, and reuse:\n\n1. **Incremental Development:**\n   - **Interleaves** specification, development, and validation with **rapid feedback** across activities.\n   - **Pros:** Lower cost to accommodate requirement changes, less documentation rework, faster delivery of working versions, easier customer feedback.\n   - **Cons:** Process is **less visible** to managers (reduced documentation), **system structure degrades** over repeated changes (requires **refactoring**), and communication costs rise on large teams.\n\n2. **Integration & Configuration (Reuse-Oriented Engineering):**\n   - Assembles a system from existing reusable components or **COTS** (Commercial Off-The-Shelf) systems.\n   - **5 Key Stages:** Requirements specification -> Software discovery and evaluation -> Requirements refinement -> Application system configuration -> Component adaptation and integration.\n   - **Pros:** Reduced cost and risk; faster delivery and deployment.\n   - **Cons:** **Requirements compromises** (adapting to what existing tools offer) and **loss of control over evolution** (dependent on third-party vendors).",
+          "examplesMarkdown": "**Real-World Blends (Week 5-3 / 7-1):**\nMost large real-world projects combine all three models—for example, using **Waterfall** planning for overall hardware/regulatory milestones, **Incremental/Agile** sprints for user-facing software features, and **Integration & Configuration** for authentication (OAuth) or payment (Stripe) modules.",
+          "media": [
+            {
+              "src": "/media/2me3/ch3/w05-slide-19-incremental-development.png",
+              "alt": "Incremental Development diagram showing Outline description feeding into interleaved Specification, Development, and Validation producing Initial, Intermediate, and Final versions",
+              "caption": "Week 5-3 Slide 19: Incremental development interleaves specification, development, and validation with rapid feedback across versions."
+            }
+          ],
+          "prompt": "State two advantages and two disadvantages of **Incremental Development**, and state one major risk (con) of **Integration & Configuration (Reuse-Oriented)** software engineering.",
+          "questionType": "short_answer",
+          "mcqOptions": [],
+          "mcqCorrectIndices": [],
+          "mcqMultiSelect": false,
+          "acceptedAnswer": "Incremental development advantages: lower cost of accommodating changing requirements, faster delivery of working software, less analysis and documentation rework, and easier customer feedback. Disadvantages: reduced process visibility for managers due to less documentation, degradation of system structure over time requiring refactoring, and higher communication costs for large teams. Integration and configuration risk: requirements compromises or loss of control over system evolution because third-party components dictate capabilities and updates.",
+          "workedSolutionMarkdown": "### Model Answer\n- **Incremental Development Advantages (any 2):**\n  1. Lower cost to accommodate requirement changes.\n  2. Faster delivery of working software increments.\n  3. Easier to gather customer feedback on working demos.\n  4. Less analysis and documentation must be redone.\n- **Incremental Development Disadvantages (any 2):**\n  1. Reduced visibility for managers (less formal documentation).\n  2. System structure degrades over repeated changes (needs refactoring).\n  3. High communication cost in large teams.\n- **Reuse-Oriented / Integration & Configuration Cons (any 1):**\n  - **Requirements compromises** (system must adapt to existing components) or **loss of control over evolution** (upgrades controlled by external vendors)."
+        },
+        {
+          "slug": "2me3-ch3-four-process-activities",
+          "title": "The Four Basic Software Process Activities",
+          "explanationMarkdown": "Every software process—whether sequential (Waterfall) or interleaved (Incremental/Agile)—involves **four fundamental activities**:\n\n1. **Software Specification (Requirements Engineering):** Defining what services the system should provide and any constraints. Sub-stages: *elicitation & analysis*, *specification* (user & system docs), and *validation*.\n2. **Software Development (Design & Implementation):** Converting the specification into an executable system.\n   - *Design:* **Architectural** (overall structure), **Database** (data structures), **Interface** (component contracts), and **Component** (select/design modules).\n   - *Implementation:* Writing code (interleaved with design, debugging, and unit testing).\n3. **Software Validation (V&V):** Checking that the system conforms to its specification and meets customer needs via **testing** (*component*, *system*, *customer testing*) and reviews/inspections. In plan-driven processes, the **V-Model** pairs each design phase with a testing level.\n4. **Software Evolution:** Modifying existing software in response to changing customer requirements, new platforms, or user feedback.",
+          "examplesMarkdown": "**Quick Classification Check (Week 6-1 Lecture Questions):**\n- *Defining required services and constraints* → **Software Specification**\n- *Designing the database structure and UI layout* → **Software Development**\n- *Checking that the system meets user needs and performs as intended* → **Software Validation**\n- *Modifying the system for new requirements or feedback* → **Software Evolution**",
+          "media": [],
+          "prompt": "A team of developers is designing the relational database schema and the user interface layout for a new web application. Which of the four basic software process activities are they performing?",
+          "questionType": "mcq",
+          "mcqOptions": [
+            "Software Specification",
+            "Software Development",
+            "Software Validation",
+            "Software Evolution"
+          ],
+          "mcqCorrectIndices": [1],
+          "mcqMultiSelect": false,
+          "acceptedAnswer": "Software Development",
+          "workedSolutionMarkdown": "### Correct Answer\n**Software Development**\n\n### Explanation\n**Software Development** encompasses both **design** (architectural, database, interface, and component design) and **implementation** (translating the design into executable code).\n- *Specification* defines what the system must do and its constraints.\n- *Validation* checks that the built system meets specs and customer needs.\n- *Evolution* updates the system after delivery to accommodate new requirements."
+        },
+        {
+          "slug": "2me3-ch3-coping-with-change-prototyping",
+          "title": "Coping with Change: System Prototyping vs. Incremental Delivery",
+          "explanationMarkdown": "Because requirements inevitably shift due to business, technology, and platform changes, processes reduce costly **rework** in two ways:\n- **Change anticipation:** Activities that discover changes *before* major rework happens (e.g., building a prototype).\n- **Change tolerance:** Structuring the process so changes are easy to absorb (e.g., incremental delivery).\n\n**System Prototyping:**\n- A quick initial (often *throw-away*) version built to validate requirements, explore UI design, or test design feasibility.\n- Deliberately **leaves out** non-essential details (error handling, memory/response-time optimization, full reliability).\n- **Benefits:** Improved usability, closer match to real user needs, better design quality, reduced effort, improved maintainability.\n\n**Incremental Delivery:**\n- Prioritizes requirements into **increments**, delivering **core functionality first** to real end-users.\n- Later increments integrate into earlier ones (unlike a throw-away prototype).\n- **Pros:** Functionality available earlier, lowers overall project failure risk, core functions get the most testing.\n- **Cons:** Hard to incrementally replace an existing legacy system, hard to identify common shared facilities up front, late complete specification.",
+          "examplesMarkdown": "**Prototyping vs. Incremental Delivery (Week 7-1 Slide 31):**\nFor a new mobile course-scheduling app:\n- Start with a **prototype** if you are unsure what UI layout or workflow students actually want (fast feedback, okay to throw away).\n- Use **incremental delivery** once core features are understood—e.g., Increment 1 ships course search + schedule view, Increment 2 adds conflict detection, Increment 3 adds calendar export.",
+          "media": [],
+          "prompt": "Explain the key difference between a **throw-away system prototype** and **incremental delivery**, and give one benefit and one drawback of incremental delivery.",
+          "questionType": "short_answer",
+          "mcqOptions": [],
+          "mcqCorrectIndices": [],
+          "mcqMultiSelect": false,
+          "acceptedAnswer": "A throw-away prototype is a quickly built initial version that deliberately omits quality attributes like error handling or performance to validate requirements and UI/design ideas, and is typically discarded afterward. Incremental delivery builds prioritized production-ready increments where the first delivery contains core functionality for real end users and later increments integrate directly into previous deliveries. Benefit of incremental delivery: early availability of core features, lower failure risk, or most-used features receive the most testing. Drawback: hard to replace an existing legacy system incrementally, hard to identify common facilities early, or late complete specification.",
+          "workedSolutionMarkdown": "### Model Answer\n- **Key Difference:**\n  - **Throw-away Prototype:** Built fast (leaving out reliability, error handling, or optimization) purely to validate requirements, UI, or feasibility—not meant to become the final production system.\n  - **Incremental Delivery:** Breaks production development into prioritized increments; **core functionality ships first** to real users, and each subsequent increment builds onto the previous one.\n- **Benefit (any 1):** Core functionality available earlier; lower risk of total project failure; helps elicit later requirements; highest-priority features get the most testing.\n- **Drawback (any 1):** Hard to incrementally replace an existing legacy system; hard to design shared/common facilities early; final complete specification arrives late."
+        }
+      ]
+    },
+    {
+      "slug": "2me3-ch3-agile-scrum",
+      "title": "Agile Methods, Scrum Roles & Sprint Practices",
+      "slideRange": "Week 7-2",
+      "microconcepts": [
+        {
+          "slug": "2me3-ch3-agile-manifesto-principles",
+          "title": "Agile Manifesto Values & Why Agile Exists",
+          "explanationMarkdown": "Traditional plan-driven models fail on many modern projects because of **two core challenges**:\n1. **Requirements always change** (e.g., Instagram pivoted from *Burbn*, Twitter from *Odeo*).\n2. **Speed matters** (delivery cycles shrank from 2–3 years in the 1990s to continuous daily/weekly delivery in the 2020s).\n\n*Cautionary Example — healthcare.gov (2013):* Built with a $1.7B, 3.5-year Waterfall process; locked requirements too early, had no real user testing until launch, couldn't adapt when 250K users hit a site designed for 50K.\n\n**The Four Agile Manifesto Values:**\n*(We value the items on the **right**? Actually: \"While there is value in the items on the **right**, we value the items on the **left** more\":)*\n1. **Individuals and interactions** over processes and tools\n2. **Working software** over comprehensive documentation\n3. **Customer collaboration** over contract negotiation\n4. **Responding to change** over following a plan\n\n**Agile is NOT chaos:** It does *not* mean no planning, no documentation, or no discipline. It means a **lightweight, high-discipline process** with *just enough* documentation and built-in quality.",
+          "examplesMarkdown": "**Mindset Shift (Week 7-2 Slide 20):**\n- Change is failure → **Change is learning**\n- Big delivery → **Iterative releases**\n- Documentation-heavy → **Just enough documentation**\n- Predict and control → **Inspect and adapt**\n- Hero developers → **Sustainable pace**",
+          "media": [],
+          "prompt": "Which of the following statements accurately reflects the **Agile Manifesto**?",
+          "questionType": "mcq",
+          "mcqOptions": [
+            "Agile eliminates all planning, documentation, and engineering discipline.",
+            "Agile values working software over comprehensive documentation, while recognizing the latter still has value.",
+            "Agile requires locking all requirements in a signed contract before coding begins.",
+            "Agile prioritizes strict adherence to the original project plan over responding to customer feedback."
+          ],
+          "mcqCorrectIndices": [1],
+          "mcqMultiSelect": false,
+          "acceptedAnswer": "Agile values working software over comprehensive documentation, while recognizing the latter still has value.",
+          "workedSolutionMarkdown": "### Correct Answer\n**Agile values working software over comprehensive documentation, while recognizing the latter still has value.**\n\n### Explanation\nThe Agile Manifesto explicitly states that while there is value in documentation, processes, contracts, and plans, Agile teams value **individuals and interactions**, **working software**, **customer collaboration**, and **responding to change** *more*. It does **not** eliminate planning or discipline."
+        },
+        {
+          "slug": "2me3-ch3-scrum-roles",
+          "title": "Scrum Roles: Product Owner, Scrum Master & Development Team",
+          "explanationMarkdown": "Scrum organizes a flat, collaborative team into **three core roles**, each with clear authority and shared accountability:\n\n| Role | Focus | Key Responsibilities |\n| :--- | :---: | :--- |\n| **Product Owner** | **\"WHAT\"** | Business/domain expert (not a developer). Manages and prioritizes the **product backlog**, writes user stories, represents stakeholders, accepts or rejects completed work. |\n| **Scrum Master** | **\"HOW\" (Process)** | Servant leader and agile coach (**not** a traditional project manager; cannot assign tasks). Facilitates ceremonies, removes blockers, **shields the team from outside interruptions**. |\n| **Development Team** | **\"BUILD\"** | Typically 3–9 **cross-functional, self-organizing** members (dev, QA, UX, DB, DevOps). Decides **how to implement** features (tech stack, architecture, task self-assignment). Collective ownership of code. |",
+          "examplesMarkdown": "**Lecture Scenario Checks (Week 6-2):**\n- *An outside manager interrupts developers mid-sprint with urgent unscheduled requests:* **Scrum Master** handles it (shields the team from distractions).\n- *Choosing between React and Angular for the frontend framework:* **Development Team** handles it (self-organizing authority over technical implementation).\n- *Deciding whether dark mode or payment splitting ships in the next sprint:* **Product Owner** handles it (prioritizes business value in the product backlog).",
+          "media": [],
+          "prompt": "A Scrum team building a web application needs to decide whether to use React or Angular as the frontend framework. Who has the authority to make this decision?",
+          "questionType": "mcq",
+          "mcqOptions": [
+            "Product Owner",
+            "Scrum Master",
+            "Development Team",
+            "External Stakeholders"
+          ],
+          "mcqCorrectIndices": [2],
+          "mcqMultiSelect": false,
+          "acceptedAnswer": "Development Team",
+          "workedSolutionMarkdown": "### Correct Answer\n**Development Team**\n\n### Explanation\nBecause a Scrum **Development Team** is **self-organizing**, it decides *how* to build the software—including architecture, tools, frameworks (React vs. Angular), and task breakdown. The **Product Owner** decides *what* to build (business value/priority), and the **Scrum Master** coaches the agile process and removes blockers."
+        },
+        {
+          "slug": "2me3-ch3-agile-ceremonies-and-practices",
+          "title": "Agile Practices & Scrum Ceremonies",
+          "explanationMarkdown": "Agile teams maintain short feedback loops and continuous communication through disciplined daily and sprint-level practices:\n\n**Core Practices:**\n- **Daily Standup (15 min, daily):** Same time/place. Each member answers 3 questions: *(1) What did I do yesterday? (2) What will I do today? (3) What's blocking me?*\n- **Pair Programming:** Two developers collaborate at one workstation — **Driver** (types/implements) and **Navigator** (reviews, thinks ahead, catches bugs). Switch roles every 30–60 minutes.\n\n**Sprint Ceremonies (2–4 week sprints):**\n- **Backlog Grooming (1–2x/week, 1–2 hrs):** Team + Product Owner clarify requirements, break down large features, and estimate effort.\n- **Sprint Planning (Start of sprint, 2–4 hrs):** Team commits to sprint work, breaks user stories into tasks, and plans implementation.\n- **Sprint Review (End of sprint, 1–2 hrs):** Demo **working software** to **stakeholders**, gather feedback, discuss what to build next.\n- **Sprint Retrospective (End of sprint, 1–2 hrs):** **Team only** (no managers ideally). Reflects on what went well, what didn't, and concrete **process improvements** for the next sprint.",
+          "examplesMarkdown": "**Review vs. Retrospective (Common Exam Mix-Up!):**\n- **Sprint Review** = Inspect the **product** (demo working features *with stakeholders*).\n- **Sprint Retrospective** = Inspect the **process** (team-only meeting to improve *how we work* next sprint).",
+          "media": [],
+          "prompt": "Compare a **Sprint Review** and a **Sprint Retrospective** (who attends and what each focuses on), and state the **three questions** answered in a **Daily Standup**.",
+          "questionType": "short_answer",
+          "mcqOptions": [],
+          "mcqCorrectIndices": [],
+          "mcqMultiSelect": false,
+          "acceptedAnswer": "In a Sprint Review, the team demos working software completed during the sprint to stakeholders to collect feedback and discuss what to build next (product focus). In a Sprint Retrospective, only the team attends (no managers ideally) to inspect what went well, what did not go well, and what to improve in the next sprint (process focus). The three Daily Standup questions are: What did I do yesterday? What will I do today? What is blocking me?",
+          "workedSolutionMarkdown": "### Model Answer\n1. **Sprint Review (Product focus):** Team **plus stakeholders** meet to demo completed working software, gather feedback, and guide next sprint priorities.\n2. **Sprint Retrospective (Process focus):** **Team only** (no managers ideally) reflects on what went well, what didn't go well, and concrete process improvements for the next sprint.\n3. **Daily Standup (15 minutes) — Three Questions:**\n   - What did I do yesterday?\n   - What will I do today?\n   - What's blocking me?"
+        }
+      ]
+    }
+  ]
+}
